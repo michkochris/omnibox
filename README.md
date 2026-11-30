@@ -35,12 +35,14 @@ All implementation files sit **completely flat** inside the root `omnibox/` dire
 Omnibox enforces a strict **Clang-Only** build system utilizing LLVM IR unification, ThinLTO (`-flto=thin`), `-fno-semantic-interposition`, and `lld`. All deliverables are cleanly staged into `_install/`:
 
 ```bash
-cd omnibox/
+# 1. Clone repository
+git clone https://github.com/YOUR_USERNAME/omnibox.git
+cd omnibox/omnibox
 
-# Build and stage binaries, shared library, and master header into _install/
+# 2. Build and stage binaries, shared library, and master header into _install/
 make all
 
-# Generate standalone applet symlinks inside _install/bin/
+# 3. Generate standalone applet symlinks inside _install/bin/
 make applets
 
 # Build static musl libc binary

@@ -1,6 +1,6 @@
 # ==============================================================================
 # OMNIBOX / UPPER ECHELON — INDEPENDENT MASTER MAKEFILE
-# Clang-Only LTO Pipeline | 3-Tier Build System | Staged in _install/
+# Clang-Only LTO Pipeline | 100% Self-Contained Flat Source Tree | Staged in _install/
 # ==============================================================================
 
 # --- COLOR DEFINITIONS ---
@@ -36,9 +36,12 @@ else
   STATIC_FLAGS =
 endif
 
-CFLAGS  = -std=c89 -Wall -Wextra $(OPT_FLAGS) -flto=thin $(STATIC_FLAGS)
+# Compression libraries integration
+LIBS = -lz -llzma -lzstd
+
+CFLAGS  = -std=c89 -Wall -Wextra $(OPT_FLAGS) -flto=thin $(STATIC_FLAGS) -DRUNEPKG_HAVE_ZLIB -DRUNEPKG_HAVE_LZMA -DRUNEPKG_HAVE_ZSTD -Wno-c11-extensions -D_GNU_SOURCE -D_XOPEN_SOURCE=700
 CXXFLAGS= -std=c++20 -Wall -Wextra $(OPT_FLAGS) -fno-exceptions -fno-rtti -flto=thin $(STATIC_FLAGS)
-LDFLAGS = -fuse-ld=lld -flto=thin $(STATIC_FLAGS)
+LDFLAGS = -fuse-ld=lld -flto=thin $(STATIC_FLAGS) $(LIBS)
 
 # Shared library build flags
 SO_CFLAGS  = $(CFLAGS) -fPIC -fvisibility=hidden -DOMNIBOX_BUILD_SHARED
@@ -51,8 +54,15 @@ BIN_DIR     = $(INSTALL_DIR)/bin
 LIB_DIR     = $(INSTALL_DIR)/lib
 INC_DIR     = $(INSTALL_DIR)/include
 
-# --- SOURCE FILE INVENTORY (FLAT SOURCE STRUCTURE) ---
-C_SOURCES   = omni_core.c omni_solaris.c omni_orbit.c omni_vanguard.c omni_vector.c omni_matrix.c
+# --- SOURCE FILE INVENTORY (100% FLAT SCI-FI OUTER SPACE NAMING) ---
+C_SOURCES   = omni_core.c omni_solaris.c omni_orbit.c omni_vanguard.c omni_vector.c omni_matrix.c \
+              omni_truematter.c omni_rawmatter.c omni_neomatter.c omni_voidmatter.c \
+              omni_mirrormatter.c omni_spinmatter.c omni_darkmatter.c omni_fluxmatter.c \
+              omni_oddmatter.c omni_submatter.c omni_exomatter.c omni_digest.c \
+              omni_redmatter.c omni_protomatter.c omni_graymatter.c omni_nullmatter.c \
+              omni_psychic.c omni_antimatter.c omni_defensive.c omni_util.c \
+              omni_config.c omni_host.c omni_storage.c omni_hash.c omni_pack.c
+
 CXX_SOURCES = omni_nebula.cc omni_pulsar.cc omni_quasar.cc omni_horizon.cc omni_ion.cc omni_titan.cc omni_index.cc
 
 C_OBJS      = $(C_SOURCES:.c=.o)
@@ -66,21 +76,21 @@ TARGET_SO   = libomnibox.so
 PREFIX     ?= /usr/local
 
 all:
-	@printf "$(C_CYAN)$(C_BOLD)==> Building Omnibox & staging into $(INSTALL_DIR)/...$(C_RESET)\n"
+	@printf "$(C_CYAN)$(C_BOLD)==> Building 100%% Sci-Fi Sovereign Omnibox & staging into $(INSTALL_DIR)/...$(C_RESET)\n"
 	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
-	@$(MAKE) $(BIN_DIR)/$(TARGET_BIN)
-	@$(MAKE) $(LIB_DIR)/$(TARGET_SO)
+	@$(MAKE) --no-print-directory $(BIN_DIR)/$(TARGET_BIN)
+	@$(MAKE) --no-print-directory $(LIB_DIR)/$(TARGET_SO)
 	@cp -f omnibox.h $(INC_DIR)/omnibox.h
-	@printf "$(C_GREEN)$(C_BOLD)==> Build & staging completed successfully! [NOS Powered]$(C_RESET)\n"
+	@printf "$(C_GREEN)$(C_BOLD)==> Build & staging completed successfully! [Sci-Fi Sovereign]$(C_RESET)\n"
 
 binary:
 	@mkdir -p $(BIN_DIR)
-	@$(MAKE) $(BIN_DIR)/$(TARGET_BIN)
+	@$(MAKE) --no-print-directory $(BIN_DIR)/$(TARGET_BIN)
 	@printf "$(C_GREEN)$(C_BOLD)==> Target 'omnibox' staged in $(BIN_DIR)/.$(C_RESET)\n"
 
 shared:
 	@mkdir -p $(LIB_DIR) $(INC_DIR)
-	@$(MAKE) $(LIB_DIR)/$(TARGET_SO)
+	@$(MAKE) --no-print-directory $(LIB_DIR)/$(TARGET_SO)
 	@cp -f omnibox.h $(INC_DIR)/omnibox.h
 	@printf "$(C_GREEN)$(C_BOLD)==> Target 'libomnibox.so' staged in $(LIB_DIR)/.$(C_RESET)\n"
 
@@ -91,6 +101,10 @@ applets: $(BIN_DIR)/$(TARGET_BIN)
 	 ln -sf omnibox mount && \
 	 ln -sf omnibox sh && \
 	 ln -sf omnibox tar && \
+	 ln -sf omnibox ar && \
+	 ln -sf omnibox gzip && \
+	 ln -sf omnibox xz && \
+	 ln -sf omnibox zstd && \
 	 ln -sf omnibox grep && \
 	 ln -sf omnibox vi && \
 	 ln -sf omnibox ping
