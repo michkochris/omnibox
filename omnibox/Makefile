@@ -1,0 +1,141 @@
+# ==============================================================================
+# OMNIBOX / UPPER ECHELON — INDEPENDENT MASTER MAKEFILE
+# Clang-Only LTO Pipeline | 3-Tier Build System | Staged in _install/
+# ==============================================================================
+
+# --- COLOR DEFINITIONS ---
+C_RESET   = \033[0m
+C_BOLD    = \033[1m
+C_CYAN    = \033[1;36m
+C_GREEN   = \033[1;32m
+C_YELLOW  = \033[1;33m
+C_BLUE    = \033[1;34m
+C_PURPLE  = \033[1;35m
+C_RED     = \033[1;31m
+
+# --- COMPILER & LINKER CONFIGURATION ---
+CC      = clang
+CXX     = clang++
+LD      = ld.lld
+
+# --- BUILD SWITCHES ---
+STATIC ?= 0
+DEBUG  ?= 0
+
+ifeq ($(DEBUG),1)
+  OPT_FLAGS = -g -O0 -DDEBUG
+else
+  OPT_FLAGS = -O3 -DNDEBUG -fno-semantic-interposition
+endif
+
+ifeq ($(STATIC),1)
+  CC      = musl-gcc
+  CXX     = clang++ --target=x86_64-linux-musl
+  STATIC_FLAGS = -static
+else
+  STATIC_FLAGS =
+endif
+
+CFLAGS  = -std=c89 -Wall -Wextra $(OPT_FLAGS) -flto=thin $(STATIC_FLAGS)
+CXXFLAGS= -std=c++20 -Wall -Wextra $(OPT_FLAGS) -fno-exceptions -fno-rtti -flto=thin $(STATIC_FLAGS)
+LDFLAGS = -fuse-ld=lld -flto=thin $(STATIC_FLAGS)
+
+# Shared library build flags
+SO_CFLAGS  = $(CFLAGS) -fPIC -fvisibility=hidden -DOMNIBOX_BUILD_SHARED
+SO_CXXFLAGS= $(CXXFLAGS) -fPIC -fvisibility=hidden -DOMNIBOX_BUILD_SHARED
+SO_LDFLAGS = $(LDFLAGS) -shared
+
+# --- STAGING DIRECTORY (_install/) ---
+INSTALL_DIR = _install
+BIN_DIR     = $(INSTALL_DIR)/bin
+LIB_DIR     = $(INSTALL_DIR)/lib
+INC_DIR     = $(INSTALL_DIR)/include
+
+# --- SOURCE FILE INVENTORY (FLAT SOURCE STRUCTURE) ---
+C_SOURCES   = omni_core.c omni_solaris.c omni_orbit.c omni_vanguard.c omni_vector.c omni_matrix.c
+CXX_SOURCES = omni_nebula.cc omni_pulsar.cc omni_quasar.cc omni_horizon.cc omni_ion.cc omni_titan.cc omni_index.cc
+
+C_OBJS      = $(C_SOURCES:.c=.o)
+CXX_OBJS    = $(CXX_SOURCES:.cc=.o)
+
+SO_C_OBJS   = $(C_SOURCES:.c=.so.o)
+SO_CXX_OBJS = $(CXX_SOURCES:.cc=.so.o)
+
+TARGET_BIN  = omnibox
+TARGET_SO   = libomnibox.so
+PREFIX     ?= /usr/local
+
+all:
+	@printf "$(C_CYAN)$(C_BOLD)==> Building Omnibox & staging into $(INSTALL_DIR)/...$(C_RESET)\n"
+	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
+	@$(MAKE) $(BIN_DIR)/$(TARGET_BIN)
+	@$(MAKE) $(LIB_DIR)/$(TARGET_SO)
+	@cp -f omnibox.h $(INC_DIR)/omnibox.h
+	@printf "$(C_GREEN)$(C_BOLD)==> Build & staging completed successfully! [NOS Powered]$(C_RESET)\n"
+
+binary:
+	@mkdir -p $(BIN_DIR)
+	@$(MAKE) $(BIN_DIR)/$(TARGET_BIN)
+	@printf "$(C_GREEN)$(C_BOLD)==> Target 'omnibox' staged in $(BIN_DIR)/.$(C_RESET)\n"
+
+shared:
+	@mkdir -p $(LIB_DIR) $(INC_DIR)
+	@$(MAKE) $(LIB_DIR)/$(TARGET_SO)
+	@cp -f omnibox.h $(INC_DIR)/omnibox.h
+	@printf "$(C_GREEN)$(C_BOLD)==> Target 'libomnibox.so' staged in $(LIB_DIR)/.$(C_RESET)\n"
+
+applets: $(BIN_DIR)/$(TARGET_BIN)
+	@printf "$(C_YELLOW)==> Generating standalone applet symlinks inside $(BIN_DIR)/...$(C_RESET)\n"
+	@cd $(BIN_DIR) && \
+	 ln -sf omnibox init && \
+	 ln -sf omnibox mount && \
+	 ln -sf omnibox sh && \
+	 ln -sf omnibox tar && \
+	 ln -sf omnibox grep && \
+	 ln -sf omnibox vi && \
+	 ln -sf omnibox ping
+	@printf "$(C_GREEN)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
+
+# --- OBJECT COMPILATION RULES ---
+%.o: %.c
+	@printf "$(C_BLUE)  CC     $<$(C_RESET)\n"
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+%.o: %.cc
+	@printf "$(C_PURPLE)  CXX    $<$(C_RESET)\n"
+	@$(CXX) $(CXXFLAGS) -c $< -o $@
+
+%.so.o: %.c
+	@printf "$(C_BLUE)  CC [PIC] $<$(C_RESET)\n"
+	@$(CC) $(SO_CFLAGS) -c $< -o $@
+
+%.so.o: %.cc
+	@printf "$(C_PURPLE) CX [PIC] $<$(C_RESET)\n"
+	@$(CXX) $(SO_CXXFLAGS) -c $< -o $@
+
+# --- LINKING & STAGING RULES ---
+$(BIN_DIR)/$(TARGET_BIN): $(C_OBJS) $(CXX_OBJS)
+	@printf "$(C_CYAN)  LD     $(TARGET_BIN) -> $(BIN_DIR)/$(C_RESET)\n"
+	@$(CXX) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $@
+
+$(LIB_DIR)/$(TARGET_SO): $(SO_C_OBJS) $(SO_CXX_OBJS)
+	@printf "$(C_CYAN)  LD [SO] $(TARGET_SO) -> $(LIB_DIR)/$(C_RESET)\n"
+	@$(CXX) $(SO_LDFLAGS) $(SO_C_OBJS) $(SO_CXX_OBJS) -o $@
+
+# --- CLEANUP & UNINSTALL TARGETS ---
+clean:
+	@printf "$(C_YELLOW)==> Cleaning intermediate object files (*.o, *.so.o)...$(C_RESET)\n"
+	@rm -f *.o *.so.o *.a
+
+clean-all:
+	@printf "$(C_RED)==> Deep cleaning all intermediates and staging directory ($(INSTALL_DIR)/)...$(C_RESET)\n"
+	@rm -rf $(INSTALL_DIR) *.o *.so.o *.a *.profdata omnibox libomnibox.so
+
+uninstall:
+	@printf "$(C_RED)==> Removing installed Omnibox binaries and libraries from $(PREFIX)...$(C_RESET)\n"
+	@rm -f $(PREFIX)/bin/omnibox
+	@rm -f $(PREFIX)/lib/libomnibox.so
+	@rm -f $(PREFIX)/include/omnibox.h
+	@printf "$(C_GREEN)==> Uninstallation complete.$(C_RESET)\n"
+
+.PHONY: all binary shared applets clean clean-all uninstall
