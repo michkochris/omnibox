@@ -1,8 +1,8 @@
 # Omnibox / Upper Echelon (`/INIT`)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Architecture](https://img.shields.io/badge/Architecture-3--Layer%20C89%2FC++20-orange.svg)]()
-[![Compiler](https://img.shields.io/badge/Compiler-Clang%2ILLVM%20ThinLTO-purple.svg)]()
+[![Architecture](https://img.shields.io/badge/Architecture-3--Layer-orange.svg)]()
+[![Compiler](https://img.shields.io/badge/Compiler-Clang%2FLLVM-purple.svg)]()
 [![AI Architect](https://img.shields.io/badge/AI%20Architect-Gemini%20💎-emerald.svg)]()
 
 > **The "Nitrous Oxide (NOS)" Engine for Linux Userspace.**  
