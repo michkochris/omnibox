@@ -3,7 +3,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Architecture](https://img.shields.io/badge/Architecture-3--Layer-orange.svg)]()
 [![Compiler](https://img.shields.io/badge/Compiler-Clang%2FLLVM-purple.svg)]()
-[![AI Architect](https://img.shields.io/badge/AI%20Architect-Gemini%20💎-emerald.svg)]()
+[![AI Architect](https://img.shields.io/badge/AI%20Architect-Gemini%20💎-2b3137.svg)]()
 
 > **The "Nitrous Oxide (NOS)" Engine for Linux Userspace.**  
 > *A 100% clean-room, GPLv3 unified multi-call binary, root PID 1 init system (`/INIT`), and high-performance shared systems library (`libomnibox.so`).*
