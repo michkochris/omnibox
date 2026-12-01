@@ -6,7 +6,7 @@
  * - Layer Tier:  Tier 1 (Kernel & Metal Floor)
  * - Language:    ANSI C89 (Zero Heap Allocation / Safe I/O)
  * - Description: Implements high-performance coreutils applets (cat, mkdir,
- *                rm, touch, ls, sanitize) consuming absorbed Layer-1 primitives.
+ *                rm, touch, ls, cp, mv, dd, sanitize) consuming absorbed Layer-1 primitives.
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GPLv3.
@@ -30,6 +30,7 @@
 #include "omni_voidmatter.h"
 #include "omni_spinmatter.h"
 #include "omni_antimatter.h"
+#include "omni_nullmatter.h"
 
 static int applet_cat(int argc, char **argv) {
     int i;
@@ -54,6 +55,73 @@ static int applet_cat(int argc, char **argv) {
         }
         close(fd);
     }
+    return 0;
+}
+
+static int applet_cp(int argc, char **argv) {
+    return omni_nullmatter_dispatch(NULL, "cp", argc, argv);
+}
+
+static int applet_mv(int argc, char **argv) {
+    if (argc < 3) {
+        fprintf(stderr, "omnibox mv: missing file operand\n");
+        return 1;
+    }
+    if (rename(argv[1], argv[2]) == 0) {
+        return 0;
+    }
+    /* Fallback for cross-device move */
+    if (omni_nullmatter_dispatch(NULL, "cp", argc, argv) == 0) {
+        return (omni_voidmatter_remove(NULL, argv[1]) == OMNI_MATTER_OK) ? 0 : 1;
+    }
+    return 1;
+}
+
+static int applet_dd(int argc, char **argv) {
+    const char *ifile = NULL;
+    const char *ofile = NULL;
+    int i;
+    int in_fd = STDIN_FILENO;
+    int out_fd = STDOUT_FILENO;
+    char buf[4096];
+    ssize_t nread, nwritten;
+
+    for (i = 1; i < argc; i++) {
+        if (strncmp(argv[i], "if=", 3) == 0) {
+            ifile = argv[i] + 3;
+        } else if (strncmp(argv[i], "of=", 3) == 0) {
+            ofile = argv[i] + 3;
+        }
+    }
+
+    if (ifile) {
+        in_fd = open(ifile, O_RDONLY);
+        if (in_fd < 0) {
+            fprintf(stderr, "omnibox dd: cannot open '%s': %s\n", ifile, strerror(errno));
+            return 1;
+        }
+    }
+    if (ofile) {
+        out_fd = open(ofile, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (out_fd < 0) {
+            if (in_fd != STDIN_FILENO) close(in_fd);
+            fprintf(stderr, "omnibox dd: cannot open '%s': %s\n", ofile, strerror(errno));
+            return 1;
+        }
+    }
+
+    while ((nread = read(in_fd, buf, sizeof(buf))) > 0) {
+        char *ptr = buf;
+        while (nread > 0) {
+            nwritten = write(out_fd, ptr, nread);
+            if (nwritten <= 0) break;
+            ptr += nwritten;
+            nread -= nwritten;
+        }
+    }
+
+    if (in_fd != STDIN_FILENO) close(in_fd);
+    if (out_fd != STDOUT_FILENO) close(out_fd);
     return 0;
 }
 
@@ -136,18 +204,24 @@ int omni_matrix_main(int argc, char **argv) {
     const char *prog = slash ? slash + 1 : argv[0];
 
     if (strcmp(prog, "cat") == 0)      return applet_cat(argc, argv);
+    if (strcmp(prog, "cp") == 0)       return applet_cp(argc, argv);
+    if (strcmp(prog, "mv") == 0)       return applet_mv(argc, argv);
     if (strcmp(prog, "mkdir") == 0)    return applet_mkdir(argc, argv);
     if (strcmp(prog, "rm") == 0)       return applet_rm(argc, argv);
     if (strcmp(prog, "touch") == 0)    return applet_touch(argc, argv);
     if (strcmp(prog, "ls") == 0)       return applet_ls(argc, argv);
+    if (strcmp(prog, "dd") == 0)       return applet_dd(argc, argv);
     if (strcmp(prog, "sanitize") == 0) return applet_sanitize(argc, argv);
 
     if (argc > 1) {
         if (strcmp(argv[1], "cat") == 0)      return applet_cat(argc - 1, argv + 1);
+        if (strcmp(argv[1], "cp") == 0)       return applet_cp(argc - 1, argv + 1);
+        if (strcmp(argv[1], "mv") == 0)       return applet_mv(argc - 1, argv + 1);
         if (strcmp(argv[1], "mkdir") == 0)    return applet_mkdir(argc - 1, argv + 1);
         if (strcmp(argv[1], "rm") == 0)       return applet_rm(argc - 1, argv + 1);
         if (strcmp(argv[1], "touch") == 0)    return applet_touch(argc - 1, argv + 1);
         if (strcmp(argv[1], "ls") == 0)       return applet_ls(argc - 1, argv + 1);
+        if (strcmp(argv[1], "dd") == 0)       return applet_dd(argc - 1, argv + 1);
         if (strcmp(argv[1], "sanitize") == 0) return applet_sanitize(argc - 1, argv + 1);
     }
 

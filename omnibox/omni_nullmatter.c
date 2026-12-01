@@ -593,6 +593,11 @@ static int applet_decompress_common(
             i++;
             break;
         }
+        if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            printf("Usage: %s [-d] [-c] [FILE]\n", prog);
+            printf("Decompress %s streams.\n", prog);
+            return 0;
+        }
         if (argv[i][0] == '-' && argv[i][1] != '\0') {
             continue;
         }
@@ -738,14 +743,20 @@ static const omni_applet_desc_t g_applets[] = {
       { "-d", "-c", "-dc", NULL }, 3, applet_gzip },
     { "gunzip",    "gzip stream decompression (omni_fluxmatter)",
       { "-c", "-d", NULL }, 2, applet_gzip },
+    { "zcat",      "gzip stream decompression to stdout (omni_fluxmatter)",
+      { NULL }, 0, applet_gzip },
     { "xz",        "xz/LZMA2 stream decompression (omni_fluxmatter)",
       { "-d", "-c", "-dc", NULL }, 3, applet_xz },
     { "unxz",      "xz/LZMA2 stream decompression (omni_fluxmatter)",
       { "-c", "-d", NULL }, 2, applet_xz },
+    { "xzcat",     "xz/LZMA2 stream decompression to stdout (omni_fluxmatter)",
+      { NULL }, 0, applet_xz },
     { "zstd",      "zstd stream decompression (omni_fluxmatter)",
       { "-d", "-c", "-dc", NULL }, 3, applet_zstd },
     { "unzstd",    "zstd stream decompression (omni_fluxmatter)",
       { "-c", "-d", NULL }, 2, applet_zstd },
+    { "zstdcat",   "zstd stream decompression to stdout (omni_fluxmatter)",
+      { NULL }, 0, applet_zstd },
     { "md5sum",    "Clean-room RFC 1321 MD5 digests (omni_digest)",
       { "-c", NULL }, 1, applet_md5sum },
     { "sha256sum", "Clean-room FIPS 180-4 SHA-256 digests (omni_digest)",

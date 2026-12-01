@@ -117,29 +117,10 @@ applets-links: $(BIN_DIR)/$(TARGET_BIN) $(LIB_DIR)/$(TARGET_SO)
 	@mkdir -p $(BIN_DIR)
 	@printf "$(C_YELLOW)==> Generating standalone applet symlinks inside $(BIN_DIR)/...$(C_RESET)\n"
 	@cd $(BIN_DIR) && \
-	 rm -f init mount sh omniash tar ar gzip xz zstd grep sed vi ping service tui tictactoe cat mkdir rm touch ls sanitize && \
-	 ln -sf omnibox init && \
-	 ln -sf omnibox mount && \
-	 ln -sf omnibox sh && \
-	 ln -sf omnibox omniash && \
-	 ln -sf omnibox tar && \
-	 ln -sf omnibox ar && \
-	 ln -sf omnibox gzip && \
-	 ln -sf omnibox xz && \
-	 ln -sf omnibox zstd && \
-	 ln -sf omnibox grep && \
-	 ln -sf omnibox sed && \
-	 ln -sf omnibox vi && \
-	 ln -sf omnibox ping && \
-	 ln -sf omnibox service && \
-	 ln -sf omnibox tui && \
-	 ln -sf omnibox tictactoe && \
-	 ln -sf omnibox cat && \
-	 ln -sf omnibox mkdir && \
-	 ln -sf omnibox rm && \
-	 ln -sf omnibox touch && \
-	 ln -sf omnibox ls && \
-	 ln -sf omnibox sanitize
+	 rm -f init mount umount insmod rmmod modprobe kill nice cat cp mv rm mkdir touch ls dd sanitize ln chmod chown readlink md5sum sha256sum tar ar gzip gunzip zcat xz unxz xzcat zstd unzstd zstdcat sh omniash grep egrep fgrep sed vi less more ping wget httpd service tui tictactoe && \
+	 for applet in init mount umount insmod rmmod modprobe kill nice cat cp mv rm mkdir touch ls dd sanitize ln chmod chown readlink md5sum sha256sum tar ar gzip gunzip zcat xz unxz xzcat zstd unzstd zstdcat sh omniash grep egrep fgrep sed vi less more ping wget httpd service tui tictactoe; do \
+		ln -sf omnibox $$applet; \
+	 done
 	@printf "$(C_GREEN)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
 
 applets: applets-links
@@ -147,7 +128,7 @@ applets: applets-links
 standalone-execs: .compile.stamp applets-links
 	@mkdir -p $(STANDALONE_DIR)
 	@printf "$(C_CYAN)$(C_BOLD)==> Compiling individual standalone applet executables into $(STANDALONE_DIR)/...$(C_RESET)\n"
-	@for applet in init mount sh omniash tar ar gzip xz zstd grep sed vi ping service tui tictactoe cat mkdir rm touch ls sanitize; do \
+	@for applet in init mount umount insmod rmmod modprobe kill nice cat cp mv rm mkdir touch ls dd sanitize ln chmod chown readlink md5sum sha256sum tar ar gzip gunzip zcat xz unxz xzcat zstd unzstd zstdcat sh omniash grep egrep fgrep sed vi less more ping wget httpd service tui tictactoe; do \
 		printf "$(C_BLUE)  BUILD  standalone binary -> $$applet$(C_RESET)\n"; \
 		$(CXX) $(CXXFLAGS) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(STANDALONE_DIR)/$$applet; \
 	done

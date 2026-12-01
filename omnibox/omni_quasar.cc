@@ -111,11 +111,11 @@ extern "C" int omni_quasar_main(int argc, char **argv) {
     const char *slash = std::strrchr(argv[0], '/');
     const char *prog = slash ? slash + 1 : argv[0];
 
-    if (std::strcmp(prog, "grep") == 0) return applet_grep(argc, argv);
+    if (std::strcmp(prog, "grep") == 0 || std::strcmp(prog, "egrep") == 0 || std::strcmp(prog, "fgrep") == 0) return applet_grep(argc, argv);
     if (std::strcmp(prog, "sed") == 0)  return applet_sed(argc, argv);
 
     if (argc > 1) {
-        if (std::strcmp(argv[1], "grep") == 0) return applet_grep(argc - 1, argv + 1);
+        if (std::strcmp(argv[1], "grep") == 0 || std::strcmp(argv[1], "egrep") == 0 || std::strcmp(argv[1], "fgrep") == 0) return applet_grep(argc - 1, argv + 1);
         if (std::strcmp(argv[1], "sed") == 0)  return applet_sed(argc - 1, argv + 1);
     }
 

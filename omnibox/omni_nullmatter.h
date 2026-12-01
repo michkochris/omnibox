@@ -26,7 +26,7 @@ typedef struct {
     int         verbose;
 } omni_nullmatter_ctx_t;
 
-typedef int (*omni_applet_fn)(
+typedef int (*omni_nullmatter_fn)(
     const omni_nullmatter_ctx_t *ctx,
     int                             argc,
     char                          **argv
@@ -37,7 +37,7 @@ typedef struct {
     const char       *summary;
     const char       *flags[16];
     int               flag_count;
-    omni_applet_fn fn;
+    omni_nullmatter_fn fn;
 } omni_applet_desc_t;
 
 /*
