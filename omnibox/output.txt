@@ -1,0 +1,84 @@
+[ zypherus /home/michkochris/omnibox/omnibox ]# make clean-all
+==> Deep cleaning all intermediates and staging directory (_install/)...
+[ zypherus /home/michkochris/omnibox/omnibox ]# make all
+==> [Sci-Fi Sovereign] Perfectly Symmetrical Two-Column Build Dashboard
+  [COLUMN A (20 modules)]                  [COLUMN B (19 modules)]
+---------------------------------------------------------------------------
+CC   omni_core.c                       CC   omni_graymatter.c
+CC   omni_solaris.c                    CC   omni_nullmatter.c
+CC   omni_orbit.c                      CC   omni_psychic.c
+CC   omni_vanguard.c                   CC   omni_antimatter.c
+CC   omni_vector.c                     CC   omni_defensive.c
+CC   omni_matrix.c                     CC   omni_util.c
+CC   omni_truematter.c                 CC   omni_config.c
+CC   omni_rawmatter.c                  CC   omni_host.c
+CC   omni_neomatter.c                  CC   omni_storage.c
+CC   omni_voidmatter.c                 CC   omni_hash.c
+CC   omni_mirrormatter.c               CC   omni_pack.c
+CC   omni_spinmatter.c                 CXX  omni_nebula.cc
+CC   omni_darkmatter.c                 CXX  omni_pulsar.cc
+CC   omni_fluxmatter.c                 CXX  omni_quasar.cc
+CC   omni_oddmatter.c                  CXX  omni_horizon.cc
+CC   omni_submatter.c                  CXX  omni_ion.cc
+CC   omni_exomatter.c                  CXX  omni_titan.cc
+CC   omni_digest.c                     CXX  omni_index.cc
+CC   omni_redmatter.c                  CXX  omni_tui.cc
+CC   omni_protomatter.c                CC   omni_completion.c
+==> Perfectly symmetrical two-column parallel compilation completed successfully!
+==> Linking master multi-call binary (omnibox)...
+==> Linking shared systems library (libomnibox.so)...
+==> Generating standalone applet symlinks inside _install/bin/...
+==> Standalone applet symlinks created successfully in _install/bin/.
+==> Compiling individual standalone applet executables into _install/standalone/...
+  BUILD  standalone binary -> init
+  BUILD  standalone binary -> mount
+  BUILD  standalone binary -> umount
+  BUILD  standalone binary -> insmod
+  BUILD  standalone binary -> rmmod
+  BUILD  standalone binary -> modprobe
+  BUILD  standalone binary -> kill
+  BUILD  standalone binary -> nice
+  BUILD  standalone binary -> cat
+  BUILD  standalone binary -> cp
+  BUILD  standalone binary -> mv
+  BUILD  standalone binary -> rm
+  BUILD  standalone binary -> mkdir
+  BUILD  standalone binary -> touch
+  BUILD  standalone binary -> ls
+  BUILD  standalone binary -> dd
+  BUILD  standalone binary -> sanitize
+  BUILD  standalone binary -> ln
+  BUILD  standalone binary -> chmod
+  BUILD  standalone binary -> chown
+  BUILD  standalone binary -> readlink
+  BUILD  standalone binary -> md5sum
+  BUILD  standalone binary -> sha256sum
+  BUILD  standalone binary -> tar
+  BUILD  standalone binary -> ar
+  BUILD  standalone binary -> gzip
+  BUILD  standalone binary -> gunzip
+  BUILD  standalone binary -> zcat
+  BUILD  standalone binary -> xz
+  BUILD  standalone binary -> unxz
+  BUILD  standalone binary -> xzcat
+  BUILD  standalone binary -> zstd
+  BUILD  standalone binary -> unzstd
+  BUILD  standalone binary -> zstdcat
+  BUILD  standalone binary -> sh
+  BUILD  standalone binary -> omniash
+  BUILD  standalone binary -> grep
+  BUILD  standalone binary -> egrep
+  BUILD  standalone binary -> fgrep
+  BUILD  standalone binary -> sed
+  BUILD  standalone binary -> vi
+  BUILD  standalone binary -> less
+  BUILD  standalone binary -> more
+  BUILD  standalone binary -> ping
+  BUILD  standalone binary -> wget
+  BUILD  standalone binary -> httpd
+  BUILD  standalone binary -> service
+  BUILD  standalone binary -> tui
+  BUILD  standalone binary -> tictactoe
+==> Standalone applet executables staged successfully in _install/standalone/.
+==> [Sci-Fi Sovereign] Full Omnibox Suite Built & Staged Successfully in _install/!
+[ zypherus /home/michkochris/omnibox/omnibox ]#

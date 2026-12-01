@@ -1,14 +1,15 @@
 /******************************************************************************
-- Filename:    omni_completion.c
-- Author:      <michkochris@gmail.com>
-- Date:        2025-01-04
-- Description: Interactive command-line shell auto-completion engine for runepkg commands and package names
-- LICENSE:     GPLv3
--
-- GPLv3 is the platinum shield of open source software and freedom.
-- Turning code into a permanent public asset that protects builders and users
-- from patent warfare and locked-down hardware.
--
+ * Filename:    omni_completion.c
+ * Author:      <michkochris@gmail.com>
+ * Date:        2025-01-04
+ * Description: Interactive command-line shell auto-completion engine for
+ *              Omnibox / runepkg commands, package names, $PATH binaries,
+ *              and filesystem paths (Pure C89).
+ * LICENSE:     GPLv3
+ *
+ * GPLv3 is the platinum shield of open source software and freedom.
+ * Turning code into a permanent public asset that protects builders and users
+ * from patent warfare and locked-down hardware.
  ******************************************************************************/
 
 #include "omni_portable.h"
@@ -31,7 +32,6 @@
 #include <ctype.h>
 
 #include "omni_completion.h"
-#include "omni_handle.h"
 #include "omni_storage.h"
 #include "omni_config.h"
 #include "omni_util.h"
@@ -45,13 +45,25 @@ __attribute__((weak)) int print_package_data_header(void) { return 0; }
 static int g_completion_printed_count = 0;
 static const int MAX_COMPLETION_RESULTS = 99;
 
-static char g_completion_seen[256][PATH_MAX];
+/* Compact BSS footprint (96 KB total instead of 1.5 MB) */
+static char g_completion_seen[256][256];
 static int g_completion_seen_count = 0;
 
-static char g_already_on_cmdline[128][PATH_MAX];
+static char g_already_on_cmdline[128][256];
 static int g_already_on_cmdline_count = 0;
 
 static char g_current_partial[128] = {0};
+
+/* Optional in-process callback sink for omniash TAB dropdown */
+static omni_complete_cb g_active_cb   = NULL;
+static void            *g_active_ctx  = NULL;
+static unsigned char    g_active_kind = OMNI_CAND_PATH;
+
+void omni_completion_set_callback(omni_complete_cb cb, void *ctx, unsigned char kind) {
+    g_active_cb   = cb;
+    g_active_ctx  = ctx;
+    g_active_kind = kind;
+}
 
 typedef struct {
     const char *deb_arch;
@@ -59,28 +71,28 @@ typedef struct {
 } MultiArchPair;
 
 static const MultiArchPair g_multiarch_pairs[] = {
-    { "amd64",     "x86_64-linux-gnu"       },
-    { "arm64",     "aarch64-linux-gnu"      },
-    { "armhf",     "arm-linux-gnueabihf"    },
-    { "armel",     "arm-linux-gnueabi"      },
-    { "riscv64",   "riscv64-linux-gnu"      },
-    { "i386",      "i386-linux-gnu"         },
-    { "loong64",   "loongarch64-linux-gnu"  },
-    { "mips64el",  "mips64el-linux-gnuabi64"},
-    { "mipsel",    "mipsel-linux-gnu"       },
-    { "mips",      "mips-linux-gnu"         },
-    { "ppc64el",   "powerpc64le-linux-gnu"  },
-    { "ppc64",     "powerpc64-linux-gnu"    },
-    { "powerpc",   "powerpc-linux-gnu"      },
-    { "s390x",     "s390x-linux-gnu"        },
-    { "sparc64",   "sparc64-linux-gnu"      },
-    { "alpha",     "alpha-linux-gnu"        },
-    { "arc",       "arc-linux-gnu"          },
-    { "hppa",      "hppa-linux-gnu"         },
-    { "ia64",      "ia64-linux-gnu"         },
-    { "m68k",      "m68k-linux-gnu"         },
-    { "sh4",       "sh4-linux-gnu"          },
-    { "x32",       "x86_64-linux-gnux32"    }
+    { "amd64",     "x86_64-linux-gnu"        },
+    { "arm64",     "aarch64-linux-gnu"       },
+    { "armhf",     "arm-linux-gnueabihf"     },
+    { "armel",     "arm-linux-gnueabi"       },
+    { "riscv64",   "riscv64-linux-gnu"       },
+    { "i386",      "i386-linux-gnu"          },
+    { "loong64",   "loongarch64-linux-gnu"   },
+    { "mips64el",  "mips64el-linux-gnuabi64" },
+    { "mipsel",    "mipsel-linux-gnu"        },
+    { "mips",      "mips-linux-gnu"          },
+    { "ppc64el",   "powerpc64le-linux-gnu"   },
+    { "ppc64",     "powerpc64-linux-gnu"     },
+    { "powerpc",   "powerpc-linux-gnu"       },
+    { "s390x",     "s390x-linux-gnu"         },
+    { "sparc64",   "sparc64-linux-gnu"       },
+    { "alpha",     "alpha-linux-gnu"         },
+    { "arc",       "arc-linux-gnu"           },
+    { "hppa",      "hppa-linux-gnu"          },
+    { "ia64",      "ia64-linux-gnu"          },
+    { "m68k",      "m68k-linux-gnu"          },
+    { "sh4",       "sh4-linux-gnu"           },
+    { "x32",       "x86_64-linux-gnux32"     }
 };
 static const int g_multiarch_pairs_count =
     (int)(sizeof(g_multiarch_pairs) / sizeof(g_multiarch_pairs[0]));
@@ -212,7 +224,7 @@ static void print_candidate(const char *name) {
     normalize_candidate_name(norm, name, sizeof(norm));
 
     /* Safety: If normalization stripped the prefix the user is typing,
-     * fallback to the full name to avoid breaking Bash completion. */
+     * fallback to the full name to avoid breaking completion. */
     if (g_current_partial[0] != '\0') {
         size_t plen = strlen(g_current_partial);
         if (strncmp(name, g_current_partial, plen) == 0 &&
@@ -231,12 +243,17 @@ static void print_candidate(const char *name) {
         if (strcmp(norm, g_completion_seen[i]) == 0) return;
     }
 
-    /* 3. Add to seen list and print */
+    /* 3. Add to seen list and emit (callback sink or stdout) */
     if (g_completion_seen_count < 256) {
-        omni_secure_strcpy(g_completion_seen[g_completion_seen_count++], PATH_MAX, norm);
+        omni_secure_strcpy(g_completion_seen[g_completion_seen_count++],
+                           sizeof(g_completion_seen[0]), norm);
     }
 
-    printf("%s\n", norm);
+    if (g_active_cb != NULL) {
+        g_active_cb(norm, g_active_kind, g_active_ctx);
+    } else {
+        printf("%s\n", norm);
+    }
     g_completion_printed_count++;
 }
 
@@ -299,10 +316,11 @@ static void populate_already_on_cmdline(const char *partial) {
         tok = strtok(buf, " \t");
         while (tok && g_already_on_cmdline_count < 128) {
             /* Only track tokens that don't look like flags and aren't the program name */
-            if (tok[0] != '-' && strcmp(tok, "runepkg") != 0) {
-                char norm[PATH_MAX];
+            if (tok[0] != '-' && strcmp(tok, "runepkg") != 0 && strcmp(tok, "omnibox") != 0) {
+                char norm[256];
                 normalize_candidate_name(norm, tok, sizeof(norm));
-                omni_secure_strcpy(g_already_on_cmdline[g_already_on_cmdline_count++], PATH_MAX, norm);
+                omni_secure_strcpy(g_already_on_cmdline[g_already_on_cmdline_count++],
+                                   sizeof(g_already_on_cmdline[0]), norm);
             }
             tok = strtok(NULL, " \t");
         }
@@ -579,9 +597,6 @@ void complete_target_profiles(const char *partial) {
     const char *val_partial = partial ? partial : "";
     size_t val_len;
 
-    /* Only prepend "--target=" when the caller's word (`partial`) already starts
-     * with "--target=". If Bash split on '=' so `partial` is just the value after
-     * '=', emit bare specs so Bash doesn't double "--target=--target=". */
     if (strncmp(val_partial, "--target=", 9) == 0) {
         with_eq_prefix = true;
         val_partial += 9;
@@ -706,7 +721,7 @@ int prefix_search_and_print_ext(const char *prefix, const char *suffix_filter) {
     offsets = (uint32_t *)((char *)mapped + sizeof(AutocompleteHeader));
     names = (char *)mapped + sizeof(AutocompleteHeader) + hdr->entry_count * sizeof(uint32_t);
 
-    low = 0; high = hdr->entry_count - 1;
+    low = 0; high = (int)hdr->entry_count - 1;
     if (plen > 0) {
         while (low <= high) {
             int mid = low + (high - low) / 2;
@@ -755,7 +770,7 @@ int prefix_search_and_print_ext(const char *prefix, const char *suffix_filter) {
 
                 if (next_slash) {
                     char segment[PATH_MAX];
-                    size_t seg_len = (next_slash - name) + 1;
+                    size_t seg_len = (size_t)(next_slash - name) + 1;
                     if (seg_len < sizeof(segment)) {
                         omni_util_safe_strncpy(segment, name, seg_len + 1);
                         segment[seg_len] = '\0';
@@ -967,15 +982,12 @@ void handle_binary_completion(const char *partial, const char *prev) {
 
     if (comp_point_s) comp_point = atoi(comp_point_s);
 
-    /* Tokenize from COMP_LINE + COMP_POINT so '=' and ':' word splits in Bash
-     * do not truncate '--target=<arch>:<triplet>' tokens. */
     extract_cursor_token(partial, comp_point, tok_partial, sizeof(tok_partial));
     extract_prev_token(prev, comp_point, tok_prev, sizeof(tok_prev));
 
     eff_partial = (tok_partial[0] != '\0') ? tok_partial : partial;
     eff_prev = (tok_prev[0] != '\0') ? tok_prev : prev;
 
-    /* Reset completion counters for each new trigger */
     g_completion_printed_count = 0;
     g_completion_seen_count = 0;
     memset(g_current_partial, 0, sizeof(g_current_partial));
@@ -985,13 +997,11 @@ void handle_binary_completion(const char *partial, const char *prev) {
 
     populate_already_on_cmdline(eff_partial);
 
-    /* Direct --target=<profile> completion */
     if (strncmp(eff_partial, "--target=", 9) == 0) {
         complete_target_profiles(eff_partial);
         return;
     }
 
-    /* Direct --target <profile> completion */
     if (strcmp(eff_prev, "--target") == 0) {
         complete_target_profiles(eff_partial);
         return;
@@ -1111,131 +1121,129 @@ void handle_binary_completion(const char *partial, const char *prev) {
         }
     }
 
-    if (inferred_cmd[0] != '\0') {
-        if (omni_nullmatter_is_applet(inferred_cmd)) {
-            complete_applet_args(inferred_cmd, eff_partial, eff_prev);
-            return;
-        }
-
-        if (strcmp(inferred_cmd, "install") == 0) {
-            if (eff_partial[0] == '-') {
-                short_opts2[0] = "-f"; short_opts2[1] = "-v";
-                for (i = 0; i < 2; i++) if (strncmp(short_opts2[i], eff_partial, strlen(eff_partial)) == 0) print_candidate(short_opts2[i]);
-                if (strncmp(eff_partial, "--", 2) == 0) {
-                    long_opts6[0] = "--force"; long_opts6[1] = "--verbose"; long_opts6[2] = "--print-config";
-                    long_opts6[3] = "--print-config-file"; long_opts6[4] = "--print-pkglist-file"; long_opts6[5] = "--print-autopool";
-                    for (i = 0; i < 6; i++) if (strncmp(long_opts6[i], eff_partial, strlen(eff_partial)) == 0) print_candidate(long_opts6[i]);
-                }
-            } else if (is_path) {
-                complete_file_paths_ext(eff_partial, g_download_dir, ".deb");
-            } else {
-                prefix_search_and_print_ext(eff_partial, ":pkg");
-                repo_prefix_search_and_print(eff_partial);
-                if (eff_partial[0] != '\0') {
-                    complete_file_paths_ext(eff_partial, g_download_dir, ".deb");
-                }
-            }
-            return;
-        }
-        if (strcmp(inferred_cmd, "remove") == 0) {
-            if (eff_partial[0] == '-') {
-                all_long_opts4[0] = "--remove"; all_long_opts4[1] = "--verbose"; all_long_opts4[2] = "--force"; all_long_opts4[3] = "--help";
-                for (i = 0; i < 4; i++) if (strncmp(all_long_opts4[i], eff_partial, strlen(eff_partial)) == 0) print_candidate(all_long_opts4[i]);
-            } else {
-                prefix_search_and_print_ext(eff_partial, ":pkg");
-            }
-            return;
-        }
-        if (strcmp(inferred_cmd, "list") == 0) {
-            prefix_search_and_print_ext(eff_partial, ":pkg");
-            return;
-        }
-        if (strcmp(inferred_cmd, "status") == 0) {
-            if (eff_partial[0] == '-') {
-                print_candidate("--help");
-                print_candidate("--verbose");
-                return;
-            }
-            if (is_path) {
-                complete_file_paths(eff_partial);
-            } else {
-                prefix_search_and_print_ext(eff_partial, ":pkg");
-                repo_prefix_search_and_print(eff_partial);
-            }
-            return;
-        }
-        if (strcmp(inferred_cmd, "unpack") == 0) {
-            complete_file_paths_ext(eff_partial, g_download_dir, ".deb");
-            return;
-        }
-        if (strcmp(inferred_cmd, "build") == 0) {
-            if (is_path) {
-                complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
-            } else {
-                prefix_search_and_print(eff_partial);
-                complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
-            }
-            return;
-        }
-        if (strcmp(inferred_cmd, "md5check") == 0) {
-            prefix_search_and_print_ext(eff_partial, ":pkg");
-            return;
-        }
-        if (strcmp(inferred_cmd, "download-only") == 0) {
-            if (is_path) complete_file_paths(eff_partial);
-            else repo_prefix_search_and_print(eff_partial);
-            return;
-        }
-        if (strcmp(inferred_cmd, "source-build") == 0) {
-            if (is_path) {
-                complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
-            } else {
-                prefix_search_and_print_ext(eff_partial, ".dsc");
-                complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
-                repo_src_prefix_search_and_print(eff_partial);
-                repo_prefix_search_and_print(eff_partial);
-            }
-            return;
-        }
-        if (strcmp(inferred_cmd, "info") == 0) {
-            repo_prefix_search_and_print(eff_partial);
-            return;
-        }
-        if (strcmp(inferred_cmd, "search") == 0) {
-            repo_prefix_search_and_print(eff_partial);
-            return;
-        }
-        if (strcmp(inferred_cmd, "search-file") == 0) {
-            complete_file_paths(eff_partial);
-            return;
-        }
-        if (strcmp(inferred_cmd, "switch") == 0) {
-            complete_target_profiles(eff_partial);
-            return;
-        }
-        if (strcmp(inferred_cmd, "bootstrap") == 0 || strcmp(inferred_cmd, "build-toolchain") == 0) {
-            int space_count = 0;
-            if (comp_line) {
-                int cp = comp_point_s ? atoi(comp_point_s) : (int)strlen(comp_line);
-                int k;
-                for (k = 0; k < cp; k++) if (comp_line[k] == ' ') space_count++;
-            }
-            if (space_count <= 2) {
-                complete_target_profiles(eff_partial);
-            } else {
-                prefix_search_and_print_ext(eff_partial, ":pkg");
-                repo_prefix_search_and_print(eff_partial);
-            }
-            return;
-        }
-        if (strcmp(inferred_cmd, "resolve-tree") == 0) {
-            prefix_search_and_print_ext(eff_partial, ":pkg");
-            repo_prefix_search_and_print(eff_partial);
-            return;
-        }
+    if (omni_nullmatter_is_applet(inferred_cmd)) {
+        complete_applet_args(inferred_cmd, eff_partial, eff_prev);
+        return;
     }
 
-    if (strcmp(eff_prev, "runepkg") == 0) {
+    if (strcmp(inferred_cmd, "install") == 0) {
+        if (eff_partial[0] == '-') {
+            short_opts2[0] = "-f"; short_opts2[1] = "-v";
+            for (i = 0; i < 2; i++) if (strncmp(short_opts2[i], eff_partial, strlen(eff_partial)) == 0) print_candidate(short_opts2[i]);
+            if (strncmp(eff_partial, "--", 2) == 0) {
+                long_opts6[0] = "--force"; long_opts6[1] = "--verbose"; long_opts6[2] = "--print-config";
+                long_opts6[3] = "--print-config-file"; long_opts6[4] = "--print-pkglist-file"; long_opts6[5] = "--print-autopool";
+                for (i = 0; i < 6; i++) if (strncmp(long_opts6[i], eff_partial, strlen(eff_partial)) == 0) print_candidate(long_opts6[i]);
+            }
+        } else if (is_path) {
+            complete_file_paths_ext(eff_partial, g_download_dir, ".deb");
+        } else {
+            prefix_search_and_print_ext(eff_partial, ":pkg");
+            repo_prefix_search_and_print(eff_partial);
+            if (eff_partial[0] != '\0') {
+                complete_file_paths_ext(eff_partial, g_download_dir, ".deb");
+            }
+        }
+        return;
+    }
+    if (strcmp(inferred_cmd, "remove") == 0) {
+        if (eff_partial[0] == '-') {
+            all_long_opts4[0] = "--remove"; all_long_opts4[1] = "--verbose"; all_long_opts4[2] = "--force"; all_long_opts4[3] = "--help";
+            for (i = 0; i < 4; i++) if (strncmp(all_long_opts4[i], eff_partial, strlen(eff_partial)) == 0) print_candidate(all_long_opts4[i]);
+        } else {
+            prefix_search_and_print_ext(eff_partial, ":pkg");
+        }
+        return;
+    }
+    if (strcmp(inferred_cmd, "list") == 0) {
+        prefix_search_and_print_ext(eff_partial, ":pkg");
+        return;
+    }
+    if (strcmp(inferred_cmd, "status") == 0) {
+        if (eff_partial[0] == '-') {
+            print_candidate("--help");
+            print_candidate("--verbose");
+            return;
+        }
+        if (is_path) {
+            complete_file_paths(eff_partial);
+        } else {
+            prefix_search_and_print_ext(eff_partial, ":pkg");
+            repo_prefix_search_and_print(eff_partial);
+        }
+        return;
+    }
+    if (strcmp(inferred_cmd, "unpack") == 0) {
+        complete_file_paths_ext(eff_partial, g_download_dir, ".deb");
+        return;
+    }
+    if (strcmp(inferred_cmd, "build") == 0) {
+        if (is_path) {
+            complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
+        } else {
+            prefix_search_and_print(eff_partial);
+            complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
+        }
+        return;
+    }
+    if (strcmp(inferred_cmd, "md5check") == 0) {
+        prefix_search_and_print_ext(eff_partial, ":pkg");
+        return;
+    }
+    if (strcmp(inferred_cmd, "download-only") == 0) {
+        if (is_path) complete_file_paths(eff_partial);
+        else repo_prefix_search_and_print(eff_partial);
+        return;
+    }
+    if (strcmp(inferred_cmd, "source-build") == 0) {
+        if (is_path) {
+            complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
+        } else {
+            prefix_search_and_print_ext(eff_partial, ".dsc");
+            complete_file_paths_ext(eff_partial, g_build_dir, ".dsc");
+            repo_src_prefix_search_and_print(eff_partial);
+            repo_prefix_search_and_print(eff_partial);
+        }
+        return;
+    }
+    if (strcmp(inferred_cmd, "info") == 0) {
+        repo_prefix_search_and_print(eff_partial);
+        return;
+    }
+    if (strcmp(inferred_cmd, "search") == 0) {
+        repo_prefix_search_and_print(eff_partial);
+        return;
+    }
+    if (strcmp(inferred_cmd, "search-file") == 0) {
+        complete_file_paths(eff_partial);
+        return;
+    }
+    if (strcmp(inferred_cmd, "switch") == 0) {
+        complete_target_profiles(eff_partial);
+        return;
+    }
+    if (strcmp(inferred_cmd, "bootstrap") == 0 || strcmp(inferred_cmd, "build-toolchain") == 0) {
+        int space_count = 0;
+        if (comp_line) {
+            int cp = comp_point_s ? atoi(comp_point_s) : (int)strlen(comp_line);
+            int k;
+            for (k = 0; k < cp; k++) if (comp_line[k] == ' ') space_count++;
+        }
+        if (space_count <= 2) {
+            complete_target_profiles(eff_partial);
+        } else {
+            prefix_search_and_print_ext(eff_partial, ":pkg");
+            repo_prefix_search_and_print(eff_partial);
+        }
+        return;
+    }
+    if (strcmp(inferred_cmd, "resolve-tree") == 0) {
+        prefix_search_and_print_ext(eff_partial, ":pkg");
+        repo_prefix_search_and_print(eff_partial);
+        return;
+    }
+
+    if (strcmp(eff_prev, "runepkg") == 0 || strcmp(eff_prev, "omnibox") == 0) {
         if (eff_partial[0] == '-') {
             if (strncmp(eff_partial, "--", 2) == 0) {
                 const char *long_opts[] = {
@@ -1441,7 +1449,7 @@ void handle_print_autopool(void) {
         cols = width / col_width;
         if (cols < 1) cols = 1;
 
-        rows = (count + cols - 1) / cols;
+        rows = (int)((count + (uint32_t)cols - 1) / (uint32_t)cols);
         for (r = 0; r < rows; r++) {
             int c;
             for (c = 0; c < cols; c++) {
@@ -1456,4 +1464,64 @@ void handle_print_autopool(void) {
 
     munmap(mapped, st.st_size);
     close(fd);
+}
+
+/* ============================================================================
+ * Dual-Pipeline FFI Entry Points (Called by omniash / omni_nebula.cc)
+ * ============================================================================ */
+
+int omni_completion_query_bins(const char *prefix, omni_complete_cb cb, void *ctx) {
+    const char *path_env;
+    char path_copy[4096];
+    char *dir_tok;
+    size_t plen;
+    int count;
+
+    if (!prefix || !cb) return -1;
+    path_env = getenv("PATH");
+    if (!path_env || path_env[0] == '\0') return 0;
+
+    plen = strlen(prefix);
+    omni_secure_strcpy(path_copy, sizeof(path_copy), path_env);
+
+    count = 0;
+    dir_tok = strtok(path_copy, ":");
+    while (dir_tok != NULL) {
+        DIR *d = opendir(dir_tok);
+        if (d != NULL) {
+            struct dirent *ent;
+            while ((ent = readdir(d)) != NULL) {
+                char full[PATH_MAX];
+                if (ent->d_name[0] == '.') continue;
+                if (plen > 0 && strncmp(ent->d_name, prefix, plen) != 0) continue;
+
+                snprintf(full, sizeof(full), "%s/%s", dir_tok, ent->d_name);
+                if (access(full, X_OK) == 0) {
+                    count++;
+                    if (cb(ent->d_name, OMNI_CAND_BIN, ctx) != 0) {
+                        closedir(d);
+                        return count;
+                    }
+                }
+            }
+            closedir(d);
+        }
+        dir_tok = strtok(NULL, ":");
+    }
+    return count;
+}
+
+int omni_completion_query_paths(const char *partial, omni_complete_cb cb, void *ctx) {
+    if (!partial || !cb) return -1;
+
+    g_completion_printed_count = 0;
+    g_completion_seen_count = 0;
+    g_already_on_cmdline_count = 0;
+    omni_secure_strcpy(g_current_partial, sizeof(g_current_partial), partial);
+
+    omni_completion_set_callback(cb, ctx, OMNI_CAND_PATH);
+    complete_file_paths(partial);
+    omni_completion_set_callback(NULL, NULL, OMNI_CAND_PATH);
+
+    return g_completion_printed_count;
 }

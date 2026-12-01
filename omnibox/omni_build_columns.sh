@@ -62,6 +62,7 @@ right_sources=(
     "omni_titan.cc:1"
     "omni_index.cc:1"
     "omni_tui.cc:1"
+    "omni_completion.c:0"
 )
 
 # Print two-column symmetrical build dashboard

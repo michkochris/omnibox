@@ -4,8 +4,9 @@
  *
  * - Filename:    omni_bridge.h
  * - Layer Tier:  Tier 2 (Internal ABI Bridge)
- * - Language:    ANSI C89 / C++ Compatible
- * - Description: Declares flat extern "C" bindings connecting C89 dispatch to C++ heavy lifters.
+ * - Language:    ANSI C89 / C++20 Compatible
+ * - Description: Declares flat extern "C" bindings connecting C89 dispatch,
+ *                Echelon init, and the dual-pipeline binary autocomplete engine.
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GNU General Public License v3.0 (GPLv3).
@@ -31,11 +32,25 @@ int omni_pulsar_main(int argc, char **argv);  /* Tar / Archive */
 int omni_quasar_main(int argc, char **argv);  /* SIMD Grep & Sed */
 int omni_horizon_main(int argc, char **argv); /* Vi / Less */
 int omni_ion_main(int argc, char **argv);     /* Network / Wget */
-int omni_titan_main(int argc, char **argv);   /* Supervisor */
+int omni_titan_main(int argc, char **argv);   /* Supervisor CLI */
+int omni_titan_daemon(void);                  /* Supervisor Daemon (from Tier 1) */
 int omni_tui_main(int argc, char **argv);     /* ANSI TUI & ASCII Art */
 
-/* Autocomplete Trie Query FFI */
-int omni_autocomplete_query(const char *prefix, char ***results_out);
+/* Dual-Pipeline Binary Autocomplete FFI (Zero-Ownership Callback Sink) */
+#define OMNI_CAND_APPLET 1  /* Built-in Omnibox applet (.rodata, omni_index.cc) */
+#define OMNI_CAND_BIN    2  /* External host $PATH binary (omni_completion.c)   */
+#define OMNI_CAND_PATH   3  /* Filesystem path (omni_completion.c)              */
+
+/* Return 0 to continue receiving candidates, non-zero to stop early */
+typedef int (*omni_complete_cb)(const char *candidate, unsigned char kind, void *ctx);
+
+/* Pipeline 1: C++20 .rodata built-in applets */
+int omni_index_complete(const char *prefix, omni_complete_cb cb, void *ctx);
+
+/* Pipeline 2: C89 external $PATH binaries & filesystem paths */
+int omni_completion_query_bins(const char *prefix, omni_complete_cb cb, void *ctx);
+int omni_completion_query_paths(const char *partial, omni_complete_cb cb, void *ctx);
+void omni_completion_set_callback(omni_complete_cb cb, void *ctx, unsigned char kind);
 
 #ifdef __cplusplus
 }

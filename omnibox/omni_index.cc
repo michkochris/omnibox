@@ -1,65 +1,54 @@
 /*******************************************************************************
  * Omnibox / Upper Echelon (/INIT)
- * Tier 2: Hybrid Binary Autocomplete Engine (Pure C++20)
+ * Tier 2: Binary Autocomplete Engine (Pure C++20, Zero-Allocation .rodata)
  *
  * - Filename:    omni_index.cc
  * - Layer Tier:  Tier 2 (High-Level Heavy Lifters)
- * - Language:    C++20 (-fno-exceptions -fno-rtti)
- * - Description: Implements pre-compiled binary Patricia Trie / prefix matching
- *                for zero-allocation shell TAB completion (runepkg-inspired).
+ * - Language:    C++20 (-fno-exceptions -fno-rtti, zero <iostream>, zero malloc)
+ * - Description: Sorted constexpr .rodata applet registry with O(log N) prefix
+ *                matching via std::lower_bound + callback sink FFI.
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GPLv3.
  ******************************************************************************/
 
-#include <iostream>
-#include <string_view>
-#include <vector>
 #include <algorithm>
-#include <cstdlib>
-#include <cstring>
+#include <array>
+#include <string_view>
 #include "omni_bridge.h"
 
-/* Embedded Read-Only Autocomplete Trie Dataset (Simulating .rodata.autocomplete) */
-static const std::vector<std::string_view> k_autocomplete_registry = {
-    "init", "mount", "umount", "insmod", "rmmod", "modprobe",
-    "kill", "nice", "cat", "cp", "mv", "rm", "mkdir", "dd",
-    "sh", "omniash", "tar", "grep", "vi", "less", "ping",
-    "wget", "httpd", "service"
+namespace {
+
+/* Strictly sorted compile-time .rodata table (zero heap, zero static ctors) */
+constexpr std::array<std::string_view, 24> k_applet_registry = {
+    "cat",      "cp",       "dd",       "grep",
+    "httpd",    "init",     "insmod",   "kill",
+    "less",     "mkdir",    "modprobe", "mount",
+    "mv",       "nice",     "omniash",  "ping",
+    "rm",       "rmmod",    "service",  "sh",
+    "tar",      "umount",   "vi",       "wget"
 };
 
-extern "C" int omni_autocomplete_query(const char *prefix, char ***results_out) {
-    if (!prefix || !results_out) {
+} /* namespace */
+
+extern "C" int omni_index_complete(const char *prefix, omni_complete_cb cb, void *ctx) {
+    if (!prefix || !cb) {
         return -1;
     }
 
     std::string_view pref(prefix);
-    std::vector<std::string_view> matches;
+    auto it = std::lower_bound(k_applet_registry.begin(), k_applet_registry.end(), pref);
 
-    for (const auto &cmd : k_autocomplete_registry) {
-        if (cmd.substr(0, pref.size()) == pref) {
-            matches.push_back(cmd);
+    int count = 0;
+    for (; it != k_applet_registry.end(); ++it) {
+        if (!pref.empty() && !it->starts_with(pref)) {
+            break;
+        }
+        ++count;
+        /* .rodata string_view elements come from null-terminated string literals */
+        if (cb(it->data(), OMNI_CAND_APPLET, ctx) != 0) {
+            break;
         }
     }
-
-    if (matches.empty()) {
-        *results_out = nullptr;
-        return 0;
-    }
-
-    /* Allocate result array (C-compatible memory block) */
-    char **res = static_cast<char**>(std::malloc((matches.size() + 1) * sizeof(char*)));
-    if (!res) {
-        return -1;
-    }
-
-    for (size_t i = 0; i < matches.size(); ++i) {
-        res[i] = static_cast<char*>(std::malloc(matches[i].size() + 1));
-        std::memcpy(res[i], matches[i].data(), matches[i].size());
-        res[i][matches[i].size()] = '\0';
-    }
-    res[matches.size()] = nullptr;
-
-    *results_out = res;
-    return static_cast<int>(matches.size());
+    return count;
 }

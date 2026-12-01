@@ -77,7 +77,7 @@ C_SOURCES   = omni_core.c omni_solaris.c omni_orbit.c omni_vanguard.c omni_vecto
               omni_oddmatter.c omni_submatter.c omni_exomatter.c omni_digest.c \
               omni_redmatter.c omni_protomatter.c omni_graymatter.c omni_nullmatter.c \
               omni_psychic.c omni_antimatter.c omni_defensive.c omni_util.c \
-              omni_config.c omni_host.c omni_storage.c omni_hash.c omni_pack.c
+              omni_config.c omni_host.c omni_storage.c omni_hash.c omni_pack.c omni_completion.c
 
 CXX_SOURCES = omni_nebula.cc omni_pulsar.cc omni_quasar.cc omni_horizon.cc omni_ion.cc omni_titan.cc omni_index.cc omni_tui.cc
 

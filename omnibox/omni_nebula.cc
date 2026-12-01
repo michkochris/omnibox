@@ -4,216 +4,276 @@
  *
  * - Filename:    omni_nebula.cc
  * - Layer Tier:  Tier 2 (High-Level Heavy Lifters)
- * - Language:    C++20 (-fno-exceptions -fno-rtti)
- * - Description: Implements the masterclass POSIX-compatible shell (omniash)
- *                with direct environ integration, tokenization, pipes, redirection,
- *                and batch script execution (.sh).
+ * - Language:    C++20 (-fno-exceptions -fno-rtti, zero <iostream>)
+ * - Description: POSIX-compatible shell with quote-aware expansion, -c flag,
+ *                pipelines, redirection, internal applet dispatch, and raw
+ *                termios TAB autocomplete dropdown over the dual FFI pipeline.
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GPLv3.
  ******************************************************************************/
 
-#include <iostream>
-#include <string>
-#include <string_view>
-#include <vector>
 #include <algorithm>
-#include <sstream>
-#include <fstream>
+#include <cctype>
+#include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <string>
+#include <string_view>
 #include <sys/stat.h>
-#include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <termios.h>
+#include <unistd.h>
+#include <vector>
+
 #include "omni_bridge.h"
 
 extern "C" {
 #include "omnibox.h"
 }
 
-/* Expand environment variables like $VAR */
-static std::string expand_variables(std::string_view input) {
-    std::string result;
-    size_t i = 0;
-    while (i < input.size()) {
-        if (input[i] == '$' && i + 1 < input.size() && (std::isalpha(input[i+1]) || input[i+1] == '_')) {
-            i++;
-            size_t start = i;
-            while (i < input.size() && (std::isalnum(input[i]) || input[i] == '_')) {
-                i++;
-            }
-            std::string var_name(input.substr(start, i - start));
-            char *val = std::getenv(var_name.c_str());
-            if (val) {
-                result += val;
-            }
-        } else {
-            result += input[i];
-            i++;
+namespace {
+
+int g_last_status = 0;
+
+struct Candidate {
+    std::string   text;
+    unsigned char kind;
+};
+
+struct CandidateCollector {
+    std::vector<Candidate> items;
+    static constexpr size_t kMaxItems = 64;
+
+    bool contains(std::string_view sv) const {
+        for (const auto &c : items) {
+            if (c.text == sv) return true;
         }
+        return false;
     }
-    return result;
+};
+
+int collect_candidate_cb(const char *cand, unsigned char kind, void *ctx) {
+    auto *col = static_cast<CandidateCollector *>(ctx);
+    if (!cand || cand[0] == '\0') return 0;
+    if (col->items.size() >= CandidateCollector::kMaxItems) return 1;
+    if (!col->contains(cand)) {
+        col->items.push_back(Candidate{std::string(cand), kind});
+    }
+    return 0;
 }
 
-/* Tokenize command line into argv array */
-static std::vector<std::string> tokenize_line(std::string_view line) {
+void write_all(int fd, std::string_view sv) {
+    ssize_t unused = write(fd, sv.data(), sv.size());
+    (void)unused;
+}
+
+/* Quote-aware tokenizer & variable expansion ('...' literal, "..." & unquoted expand) */
+std::vector<std::string> tokenize_line(std::string_view line) {
     std::vector<std::string> tokens;
     std::string current;
-    bool in_quotes = false;
-    char quote_char = '\0';
+    bool in_single = false;
+    bool in_double = false;
+    bool has_token = false;
 
     for (size_t i = 0; i < line.size(); ++i) {
         char c = line[i];
-        if (in_quotes) {
-            if (c == quote_char) {
-                in_quotes = false;
+
+        if (in_single) {
+            if (c == '\'') {
+                in_single = false;
             } else {
                 current += c;
             }
-        } else {
-            if (c == '"' || c == '\'') {
-                in_quotes = true;
-                quote_char = c;
-            } else if (c == '|' || c == '>') {
-                if (!current.empty()) {
-                    tokens.push_back(expand_variables(current));
-                    current.clear();
+            continue;
+        }
+
+        if (c == '\'' && !in_double) {
+            in_single = true;
+            has_token = true;
+            continue;
+        }
+        if (c == '"') {
+            in_double = !in_double;
+            has_token = true;
+            continue;
+        }
+
+        if (c == '$' && i + 1 < line.size()) {
+            char next = line[i + 1];
+            if (next == '?') {
+                char num[16];
+                std::snprintf(num, sizeof(num), "%d", g_last_status);
+                current += num;
+                has_token = true;
+                ++i;
+                continue;
+            }
+            if (std::isalpha(static_cast<unsigned char>(next)) || next == '_') {
+                size_t start = i + 1;
+                size_t end = start;
+                while (end < line.size() &&
+                       (std::isalnum(static_cast<unsigned char>(line[end])) || line[end] == '_')) {
+                    ++end;
                 }
-                tokens.push_back(std::string(1, c));
-            } else if (std::isspace(static_cast<unsigned char>(c))) {
-                if (!current.empty()) {
-                    tokens.push_back(expand_variables(current));
-                    current.clear();
-                }
-            } else {
-                current += c;
+                std::string var_name(line.substr(start, end - start));
+                const char *val = std::getenv(var_name.c_str());
+                if (val) current += val;
+                has_token = true;
+                i = end - 1;
+                continue;
             }
         }
+
+        if (!in_double) {
+            if (c == '|' || c == '>') {
+                if (has_token) {
+                    tokens.push_back(std::move(current));
+                    current.clear();
+                    has_token = false;
+                }
+                tokens.emplace_back(1, c);
+                continue;
+            }
+            if (std::isspace(static_cast<unsigned char>(c))) {
+                if (has_token) {
+                    tokens.push_back(std::move(current));
+                    current.clear();
+                    has_token = false;
+                }
+                continue;
+            }
+        }
+
+        current += c;
+        has_token = true;
     }
-    if (!current.empty()) {
-        tokens.push_back(expand_variables(current));
+
+    if (has_token) {
+        tokens.push_back(std::move(current));
     }
     return tokens;
 }
 
-/* Execute single command (built-ins or internal/external dispatch) */
-static int execute_single_command(const std::vector<std::string> &tokens) {
+int execute_single_command(const std::vector<std::string> &tokens) {
     if (tokens.empty()) return 0;
 
     const std::string &cmd = tokens[0];
 
     if (cmd == "exit") {
-        std::exit(0);
+        int code = (tokens.size() > 1) ? std::atoi(tokens[1].c_str()) : g_last_status;
+        std::_Exit(code);
     }
     if (cmd == "cd") {
         const char *target = (tokens.size() > 1) ? tokens[1].c_str() : std::getenv("HOME");
         if (!target) target = "/";
         if (chdir(target) != 0) {
-            std::perror("omniash: cd");
+            dprintf(2, "omniash: cd: %s: %s\n", target, std::strerror(errno));
             return 1;
         }
         return 0;
     }
     if (cmd == "export") {
         if (tokens.size() < 2) {
-            std::cerr << "omniash: export: usage: export NAME=VALUE\n";
+            dprintf(2, "omniash: export: usage: export NAME=VALUE\n");
             return 1;
         }
-        std::string assignment = tokens[1];
-        size_t eq = assignment.find('=');
+        size_t eq = tokens[1].find('=');
         if (eq == std::string::npos) {
-            std::cerr << "omniash: export: invalid assignment format\n";
+            dprintf(2, "omniash: export: invalid assignment\n");
             return 1;
         }
-        std::string name = assignment.substr(0, eq);
-        std::string val = assignment.substr(eq + 1);
+        std::string name = tokens[1].substr(0, eq);
+        std::string val  = tokens[1].substr(eq + 1);
         if (setenv(name.c_str(), val.c_str(), 1) != 0) {
-            std::perror("omniash: export");
+            dprintf(2, "omniash: export: %s\n", std::strerror(errno));
             return 1;
         }
         return 0;
     }
     if (cmd == "env") {
-        extern char **environ;
-        for (char **env = environ; *env != nullptr; ++env) {
-            std::cout << *env << "\n";
+        for (char **e = environ; *e != nullptr; ++e) {
+            dprintf(1, "%s\n", *e);
         }
         return 0;
     }
 
-    std::vector<char*> c_argv;
+    std::vector<char *> c_argv;
+    c_argv.reserve(tokens.size() + 1);
     for (const auto &t : tokens) {
-        c_argv.push_back(const_cast<char*>(t.c_str()));
+        c_argv.push_back(const_cast<char *>(t.c_str()));
     }
     c_argv.push_back(nullptr);
 
     pid_t pid = fork();
     if (pid < 0) {
-        std::perror("omniash: fork");
+        dprintf(2, "omniash: fork: %s\n", std::strerror(errno));
         return 1;
-    } else if (pid == 0) {
-        omni_dispatch_call(cmd.c_str(), static_cast<int>(tokens.size()), c_argv.data());
-        execvp(cmd.c_str(), c_argv.data());
-        std::perror("omniash: exec");
-        std::_Exit(127);
-    } else {
-        int status = 0;
-        waitpid(pid, &status, 0);
-        if (WIFEXITED(status)) {
-            return WEXITSTATUS(status);
-        }
     }
-    return 0;
+    if (pid == 0) {
+        int rc = omni_dispatch_call(cmd.c_str(), static_cast<int>(tokens.size()), c_argv.data());
+        if (rc >= 0) {
+            std::_Exit(rc);
+        }
+        execvp(cmd.c_str(), c_argv.data());
+        dprintf(2, "omniash: %s: %s\n", cmd.c_str(), std::strerror(errno));
+        std::_Exit(127);
+    }
+
+    int status = 0;
+    waitpid(pid, &status, 0);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
 }
 
-/* Execute command pipeline (|) and output redirection (>) */
-static int execute_command(const std::vector<std::string> &tokens) {
+int execute_command(const std::vector<std::string> &tokens) {
     if (tokens.empty()) return 0;
 
     auto pipe_it = std::find(tokens.begin(), tokens.end(), "|");
     if (pipe_it != tokens.end()) {
-        std::vector<std::string> left_tokens(tokens.begin(), pipe_it);
-        std::vector<std::string> right_tokens(pipe_it + 1, tokens.end());
+        std::vector<std::string> left(tokens.begin(), pipe_it);
+        std::vector<std::string> right(pipe_it + 1, tokens.end());
 
         int fds[2];
         if (pipe(fds) < 0) {
-            std::perror("omniash: pipe");
+            dprintf(2, "omniash: pipe: %s\n", std::strerror(errno));
             return 1;
         }
 
-        pid_t pid1 = fork();
-        if (pid1 == 0) {
+        pid_t p1 = fork();
+        if (p1 == 0) {
             dup2(fds[1], STDOUT_FILENO);
             close(fds[0]);
             close(fds[1]);
-            std::exit(execute_command(left_tokens));
+            std::_Exit(execute_command(left));
         }
 
-        pid_t pid2 = fork();
-        if (pid2 == 0) {
+        pid_t p2 = fork();
+        if (p2 == 0) {
             dup2(fds[0], STDIN_FILENO);
             close(fds[0]);
             close(fds[1]);
-            std::exit(execute_command(right_tokens));
+            std::_Exit(execute_command(right));
         }
 
         close(fds[0]);
         close(fds[1]);
-        waitpid(pid1, nullptr, 0);
-        waitpid(pid2, nullptr, 0);
-        return 0;
+        int st1 = 0, st2 = 0;
+        waitpid(p1, &st1, 0);
+        waitpid(p2, &st2, 0);
+        return WIFEXITED(st2) ? WEXITSTATUS(st2) : 1;
     }
 
     auto red_it = std::find(tokens.begin(), tokens.end(), ">");
     if (red_it != tokens.end() && red_it + 1 != tokens.end()) {
         std::vector<std::string> cmd_tokens(tokens.begin(), red_it);
-        std::string outfile = *(red_it + 1);
+        const std::string &outfile = *(red_it + 1);
 
         int fd = open(outfile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd < 0) {
-            std::perror("omniash: open outfile");
+            dprintf(2, "omniash: %s: %s\n", outfile.c_str(), std::strerror(errno));
             return 1;
         }
 
@@ -221,14 +281,9 @@ static int execute_command(const std::vector<std::string> &tokens) {
         if (pid == 0) {
             dup2(fd, STDOUT_FILENO);
             close(fd);
-            std::vector<char*> c_argv;
-            for (const auto &t : cmd_tokens) c_argv.push_back(const_cast<char*>(t.c_str()));
-            c_argv.push_back(nullptr);
-            omni_dispatch_call(cmd_tokens[0].c_str(), static_cast<int>(cmd_tokens.size()), c_argv.data());
-            execvp(cmd_tokens[0].c_str(), c_argv.data());
-            std::perror("omniash: exec");
-            std::_Exit(127);
+            std::_Exit(execute_single_command(cmd_tokens));
         }
+
         close(fd);
         int status = 0;
         waitpid(pid, &status, 0);
@@ -238,72 +293,232 @@ static int execute_command(const std::vector<std::string> &tokens) {
     return execute_single_command(tokens);
 }
 
-extern "C" int omni_nebula_main(int argc, char **argv) {
-    if (argc > 1) {
-        /* Batch script execution mode (.sh) */
-        const char *script_path = argv[1];
-        std::ifstream file(script_path);
-        if (!file.is_open()) {
-            std::cerr << "omniash: cannot open script file: " << script_path << "\n";
-            return 1;
-        }
+int execute_line(std::string_view line) {
+    size_t start = line.find_first_not_of(" \t\r\n");
+    if (start == std::string_view::npos || line[start] == '#') {
+        return g_last_status;
+    }
+    auto tokens = tokenize_line(line.substr(start));
+    if (!tokens.empty()) {
+        g_last_status = execute_command(tokens);
+    }
+    return g_last_status;
+}
 
-        std::string line;
-        int last_status = 0;
-        while (std::getline(file, line)) {
-            size_t start = line.find_first_not_of(" \t\r\n");
-            if (start == std::string::npos || line[start] == '#') {
+/* Raw termios interactive line editor with inline ANSI TAB dropdown */
+void render_prompt(const std::string &line) {
+    char cwd[512];
+    write_all(1, "\r\x1b[2K");
+    if (getcwd(cwd, sizeof(cwd)) != nullptr) {
+        dprintf(1, "\x1b[1;36momniash:\x1b[0m\x1b[1;34m%s\x1b[0m$ %s", cwd, line.c_str());
+    } else {
+        dprintf(1, "omniash$ %s", line.c_str());
+    }
+}
+
+void render_dropdown(const std::vector<Candidate> &cands, size_t selected) {
+    write_all(1, "\x1b[s\n\x1b[0J");
+    size_t limit = std::min<size_t>(cands.size(), 12);
+    for (size_t i = 0; i < limit; ++i) {
+        if (i == selected) {
+            dprintf(1, " \x1b[7m%s\x1b[0m ", cands[i].text.c_str());
+        } else {
+            dprintf(1, " %s ", cands[i].text.c_str());
+        }
+    }
+    if (cands.size() > limit) {
+        dprintf(1, " (+%zu more)", cands.size() - limit);
+    }
+    write_all(1, "\x1b[u");
+}
+
+void clear_dropdown() {
+    write_all(1, "\x1b[s\n\x1b[0J\x1b[u");
+}
+
+bool read_interactive_line(std::string &out_line) {
+    termios orig{};
+    if (tcgetattr(STDIN_FILENO, &orig) < 0) return false;
+
+    termios raw = orig;
+    raw.c_lflag &= static_cast<tcflag_t>(~(ICANON | ECHO));
+    raw.c_cc[VMIN]  = 1;
+    raw.c_cc[VTIME] = 0;
+    tcsetattr(STDIN_FILENO, TCSANOW, &raw);
+
+    out_line.clear();
+    CandidateCollector menu;
+    size_t menu_idx = 0;
+    bool menu_open = false;
+
+    render_prompt(out_line);
+
+    char c = 0;
+    bool got_line = false;
+    while (read(STDIN_FILENO, &c, 1) == 1) {
+        if (c == '\r' || c == '\n') {
+            if (menu_open && !menu.items.empty()) {
+                size_t word_start = out_line.find_last_of(" \t");
+                word_start = (word_start == std::string::npos) ? 0 : word_start + 1;
+                out_line.replace(word_start, out_line.size() - word_start, menu.items[menu_idx].text);
+                clear_dropdown();
+                menu_open = false;
+                render_prompt(out_line);
                 continue;
             }
-            std::string_view trimmed(line);
-            trimmed.remove_prefix(start);
-
-            auto tokens = tokenize_line(trimmed);
-            if (!tokens.empty()) {
-                last_status = execute_command(tokens);
-            }
-        }
-        return last_status;
-    }
-
-    std::cout << "=================================================================\n";
-    std::cout << " Omniash — Masterclass POSIX / Bash-Compatible Command Center\n";
-    std::cout << " Clang LTO Inlined | Binary Patricia Trie Autocomplete | NOS Powered\n";
-    std::cout << "=================================================================\n";
-
-    std::string line;
-    while (true) {
-        char cwd[1024];
-        if (getcwd(cwd, sizeof(cwd)) != nullptr) {
-            std::cout << "\033[1;36momniash:\033[0m\033[1;34m" << cwd << "\033[0m$ ";
-        } else {
-            std::cout << "omniash$ ";
-        }
-
-        if (!std::getline(std::cin, line)) {
-            std::cout << "\n";
+            clear_dropdown();
+            write_all(1, "\n");
+            got_line = true;
             break;
         }
-
-        if (line.empty()) continue;
-
-        if (line == "complete") {
-            char **results = nullptr;
-            int count = omni_autocomplete_query("omni", &results);
-            std::cout << "Autocomplete query count: " << count << "\n";
-            if (results) {
-                for (int i = 0; i < count; ++i) {
-                    std::cout << "  -> " << results[i] << "\n";
-                    std::free(results[i]);
-                }
-                std::free(results);
+        if (c == 4) { /* Ctrl-D */
+            if (out_line.empty()) {
+                clear_dropdown();
+                write_all(1, "\n");
+                break;
             }
             continue;
         }
+        if (c == 3) { /* Ctrl-C */
+            clear_dropdown();
+            out_line.clear();
+            write_all(1, "^C\n");
+            got_line = true;
+            break;
+        }
+        if (c == 127 || c == '\b') { /* Backspace */
+            if (!out_line.empty()) out_line.pop_back();
+            if (menu_open) {
+                clear_dropdown();
+                menu_open = false;
+            }
+            render_prompt(out_line);
+            continue;
+        }
+        if (c == '\t') { /* TAB: Dual-pipeline binary autocomplete */
+            if (menu_open && !menu.items.empty()) {
+                menu_idx = (menu_idx + 1) % menu.items.size();
+                render_dropdown(menu.items, menu_idx);
+                continue;
+            }
 
-        auto tokens = tokenize_line(line);
-        execute_command(tokens);
+            size_t word_start = out_line.find_last_of(" \t");
+            bool is_first_token = (word_start == std::string::npos);
+            size_t start_pos = is_first_token ? 0 : word_start + 1;
+            std::string prefix = out_line.substr(start_pos);
+
+            menu.items.clear();
+            menu_idx = 0;
+
+            if (is_first_token && prefix.find('/') == std::string::npos) {
+                omni_index_complete(prefix.c_str(), collect_candidate_cb, &menu);
+                omni_completion_query_bins(prefix.c_str(), collect_candidate_cb, &menu);
+            } else {
+                omni_completion_query_paths(prefix.c_str(), collect_candidate_cb, &menu);
+            }
+
+            if (menu.items.size() == 1) {
+                out_line.replace(start_pos, out_line.size() - start_pos, menu.items[0].text);
+                if (!out_line.empty() && out_line.back() != '/') out_line += ' ';
+                render_prompt(out_line);
+            } else if (menu.items.size() > 1) {
+                menu_open = true;
+                render_dropdown(menu.items, menu_idx);
+            }
+            continue;
+        }
+        if (c == '\x1b') { /* Consume basic escape sequences */
+            char seq[2];
+            if (read(STDIN_FILENO, &seq[0], 1) == 1 && seq[0] == '[') {
+                if (read(STDIN_FILENO, &seq[1], 1) == 1 && menu_open && !menu.items.empty()) {
+                    if (seq[1] == 'C' || seq[1] == 'B') {
+                        menu_idx = (menu_idx + 1) % menu.items.size();
+                        render_dropdown(menu.items, menu_idx);
+                    } else if (seq[1] == 'D' || seq[1] == 'A') {
+                        menu_idx = (menu_idx + menu.items.size() - 1) % menu.items.size();
+                        render_dropdown(menu.items, menu_idx);
+                    }
+                }
+            }
+            continue;
+        }
+        if (static_cast<unsigned char>(c) >= 32) {
+            if (menu_open) {
+                clear_dropdown();
+                menu_open = false;
+            }
+            out_line += c;
+            render_prompt(out_line);
+        }
     }
 
-    return 0;
+    tcsetattr(STDIN_FILENO, TCSANOW, &orig);
+    return got_line;
+}
+
+int run_script_file(const char *path) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        dprintf(2, "omniash: cannot open %s: %s\n", path, std::strerror(errno));
+        return 1;
+    }
+
+    std::string content;
+    char buf[4096];
+    ssize_t n;
+    while ((n = read(fd, buf, sizeof(buf))) > 0) {
+        content.append(buf, static_cast<size_t>(n));
+    }
+    close(fd);
+
+    std::string_view rem(content);
+    while (!rem.empty()) {
+        size_t nl = rem.find('\n');
+        std::string_view line = (nl == std::string_view::npos) ? rem : rem.substr(0, nl);
+        rem.remove_prefix((nl == std::string_view::npos) ? rem.size() : nl + 1);
+        execute_line(line);
+    }
+    return g_last_status;
+}
+
+} /* namespace */
+
+extern "C" int omni_nebula_main(int argc, char **argv) {
+    /* -c "<command>" mode (required for POSIX /bin/sh, make, system()) */
+    if (argc >= 3 && std::string_view(argv[1]) == "-c") {
+        return execute_line(argv[2]);
+    }
+
+    /* Batch script file mode */
+    if (argc > 1) {
+        return run_script_file(argv[1]);
+    }
+
+    /* Non-TTY stdin pipe mode */
+    if (!isatty(STDIN_FILENO)) {
+        std::string content;
+        char buf[4096];
+        ssize_t n;
+        while ((n = read(STDIN_FILENO, buf, sizeof(buf))) > 0) {
+            content.append(buf, static_cast<size_t>(n));
+        }
+        std::string_view rem(content);
+        while (!rem.empty()) {
+            size_t nl = rem.find('\n');
+            std::string_view line = (nl == std::string_view::npos) ? rem : rem.substr(0, nl);
+            rem.remove_prefix((nl == std::string_view::npos) ? rem.size() : nl + 1);
+            execute_line(line);
+        }
+        return g_last_status;
+    }
+
+    /* Interactive TTY mode */
+    dprintf(1, "Omniash — POSIX / Bash-Compatible Shell (Dual Binary Autocomplete Active)\n");
+    std::string line;
+    while (read_interactive_line(line)) {
+        if (!line.empty()) {
+            execute_line(line);
+        }
+    }
+    return g_last_status;
 }
