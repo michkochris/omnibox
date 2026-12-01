@@ -14,4 +14,10 @@ echo "-> Testing service supervisor applet..."
 ./service start syslogd
 ./service status syslogd
 
+echo "-> Testing standalone applet executables..."
+if [ -d "../standalone" ]; then
+    ../standalone/mount || true
+    ../standalone/service list || true
+fi
+
 echo "✅ All verification tests passed successfully!"

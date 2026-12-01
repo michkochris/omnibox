@@ -64,10 +64,11 @@ SO_CXXFLAGS= $(CXXFLAGS) -fPIC -fvisibility=hidden -DOMNIBOX_BUILD_SHARED
 SO_LDFLAGS = $(LDFLAGS) -shared
 
 # --- STAGING DIRECTORY (_install/) ---
-INSTALL_DIR = _install
-BIN_DIR     = $(INSTALL_DIR)/bin
-LIB_DIR     = $(INSTALL_DIR)/lib
-INC_DIR     = $(INSTALL_DIR)/include
+INSTALL_DIR    = _install
+BIN_DIR        = $(INSTALL_DIR)/bin
+STANDALONE_DIR = $(INSTALL_DIR)/standalone
+LIB_DIR        = $(INSTALL_DIR)/lib
+INC_DIR        = $(INSTALL_DIR)/include
 
 # --- SOURCE FILE INVENTORY (100% FLAT SCI-FI OUTER SPACE NAMING) ---
 C_SOURCES   = omni_core.c omni_solaris.c omni_orbit.c omni_vanguard.c omni_vector.c omni_matrix.c \
@@ -91,21 +92,28 @@ TARGET_SO   = libomnibox.so
 PREFIX     ?= /usr/local
 
 # --- MASTER BUILD TARGETS ---
-compile:
+.compile.stamp: $(C_SOURCES) $(CXX_SOURCES) $(wildcard *.h)
 	@CC="$(CC)" CXX="$(CXX)" CFLAGS="$(CFLAGS)" CXXFLAGS="$(CXXFLAGS)" SO_CFLAGS="$(SO_CFLAGS)" SO_CXXFLAGS="$(SO_CXXFLAGS)" bash ./omni_build_columns.sh
+	@touch .compile.stamp
 
-binary: compile
-	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
+compile: .compile.stamp
+
+$(BIN_DIR)/$(TARGET_BIN): .compile.stamp
+	@mkdir -p $(BIN_DIR)
 	@printf "$(C_CYAN)$(C_BOLD)==> Linking master multi-call binary ($(TARGET_BIN))...$(C_RESET)\n"
 	@$(CXX) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(BIN_DIR)/$(TARGET_BIN)
 
-shared: compile
-	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
+binary: $(BIN_DIR)/$(TARGET_BIN)
+
+$(LIB_DIR)/$(TARGET_SO): .compile.stamp
+	@mkdir -p $(LIB_DIR) $(INC_DIR)
 	@printf "$(C_CYAN)$(C_BOLD)==> Linking shared systems library ($(TARGET_SO))...$(C_RESET)\n"
 	@$(CXX) $(SO_LDFLAGS) $(SO_C_OBJS) $(SO_CXX_OBJS) -o $(LIB_DIR)/$(TARGET_SO)
 	@cp -f omnibox.h $(INC_DIR)/omnibox.h
 
-applets-links:
+shared: $(LIB_DIR)/$(TARGET_SO)
+
+applets-links: $(BIN_DIR)/$(TARGET_BIN) $(LIB_DIR)/$(TARGET_SO)
 	@mkdir -p $(BIN_DIR)
 	@printf "$(C_YELLOW)==> Generating standalone applet symlinks inside $(BIN_DIR)/...$(C_RESET)\n"
 	@cd $(BIN_DIR) && \
@@ -134,28 +142,20 @@ applets-links:
 	 ln -sf omnibox sanitize
 	@printf "$(C_GREEN)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
 
-applets: binary applets-links
+applets: applets-links
 
-standalone-execs:
-	@mkdir -p $(BIN_DIR)
-	@printf "$(C_CYAN)$(C_BOLD)==> Compiling individual standalone applet executables into $(BIN_DIR)/...$(C_RESET)\n"
+standalone-execs: .compile.stamp applets-links
+	@mkdir -p $(STANDALONE_DIR)
+	@printf "$(C_CYAN)$(C_BOLD)==> Compiling individual standalone applet executables into $(STANDALONE_DIR)/...$(C_RESET)\n"
 	@for applet in init mount sh omniash tar ar gzip xz zstd grep sed vi ping service tui tictactoe cat mkdir rm touch ls sanitize; do \
 		printf "$(C_BLUE)  BUILD  standalone binary -> $$applet$(C_RESET)\n"; \
-		$(CXX) $(CXXFLAGS) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(BIN_DIR)/$$applet; \
+		$(CXX) $(CXXFLAGS) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(STANDALONE_DIR)/$$applet; \
 	done
-	@printf "$(C_GREEN)==> Standalone applet executables staged successfully in $(BIN_DIR)/.$(C_RESET)\n"
+	@printf "$(C_GREEN)==> Standalone applet executables staged successfully in $(STANDALONE_DIR)/.$(C_RESET)\n"
 
-standalone: binary standalone-execs
+standalone: standalone-execs
 
-all: compile
-	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
-	@printf "$(C_CYAN)$(C_BOLD)==> Linking master multi-call binary ($(TARGET_BIN))...$(C_RESET)\n"
-	@$(CXX) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(BIN_DIR)/$(TARGET_BIN)
-	@printf "$(C_CYAN)$(C_BOLD)==> Linking shared systems library ($(TARGET_SO))...$(C_RESET)\n"
-	@$(CXX) $(SO_LDFLAGS) $(SO_C_OBJS) $(SO_CXX_OBJS) -o $(LIB_DIR)/$(TARGET_SO)
-	@cp -f omnibox.h $(INC_DIR)/omnibox.h
-	@$(MAKE) --no-print-directory applets-links
-	@$(MAKE) --no-print-directory standalone-execs
+all: binary shared applets-links standalone-execs
 	@printf "$(C_GREEN)$(C_BOLD)==> [Sci-Fi Sovereign] Full Omnibox Suite Built & Staged Successfully in $(INSTALL_DIR)/!$(C_RESET)\n"
 
 # --- CLANG PGO (PROFILE-GUIDED OPTIMIZATION) TARGET ---
@@ -203,21 +203,14 @@ analyze:
 %.so.o: %.cc
 	@# Handled by omni_build_columns.sh dashboard
 
-# --- LINKING & STAGING RULES ---
-$(BIN_DIR)/$(TARGET_BIN): $(C_OBJS) $(CXX_OBJS)
-	@# Handled in targets directly
-
-$(LIB_DIR)/$(TARGET_SO): $(SO_C_OBJS) $(SO_CXX_OBJS)
-	@# Handled in targets directly
-
 # --- CLEANUP & UNINSTALL TARGETS ---
 clean:
 	@printf "$(C_YELLOW)==> Cleaning intermediate object files (*.o, *.so.o)...$(C_RESET)\n"
-	@rm -f *.o *.so.o *.a
+	@rm -f *.o *.so.o *.a .compile.stamp
 
 clean-all:
 	@printf "$(C_RED)==> Deep cleaning all intermediates and staging directory ($(INSTALL_DIR)/)...$(C_RESET)\n"
-	@rm -rf $(INSTALL_DIR) *.o *.so.o *.a *.profdata omnibox libomnibox.so omni.profdata $(BIN_DIR)/default.profraw
+	@rm -rf $(INSTALL_DIR) *.o *.so.o *.a *.profdata .compile.stamp omnibox libomnibox.so omni.profdata $(BIN_DIR)/default.profraw
 
 uninstall:
 	@printf "$(C_RED)==> Removing installed Omnibox binaries and libraries from $(PREFIX)...$(C_RESET)\n"

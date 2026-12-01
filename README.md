@@ -75,7 +75,8 @@ make clean-all
 
 ### Staged Artifact Layout (`_install/`):
 * `_install/bin/omnibox` — Master multi-call binary
-* `_install/bin/init`, `mount`, `sh`, `tar`, `ar`, `gzip`, `xz`, `zstd`, `grep`, `vi`, `ping`, `service` — Standalone applet symlinks
+* `_install/bin/init`, `mount`, `sh`, `tar`, `ar`, `gzip`, `xz`, `zstd`, `grep`, `vi`, `ping`, `service` — Multi-call applet symlinks
+* `_install/standalone/` — Standalone applet executables (`init`, `mount`, `sh`, `tar`, `grep`, etc.)
 * `_install/lib/libomnibox.so` — Reusable shared systems library
 * `_install/include/omnibox.h` — Single master export header
 
