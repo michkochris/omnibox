@@ -78,7 +78,7 @@ C_SOURCES   = omni_core.c omni_solaris.c omni_orbit.c omni_vanguard.c omni_vecto
               omni_psychic.c omni_antimatter.c omni_defensive.c omni_util.c \
               omni_config.c omni_host.c omni_storage.c omni_hash.c omni_pack.c
 
-CXX_SOURCES = omni_nebula.cc omni_pulsar.cc omni_quasar.cc omni_horizon.cc omni_ion.cc omni_titan.cc omni_index.cc
+CXX_SOURCES = omni_nebula.cc omni_pulsar.cc omni_quasar.cc omni_horizon.cc omni_ion.cc omni_titan.cc omni_index.cc omni_tui.cc
 
 C_OBJS      = $(C_SOURCES:.c=.o)
 CXX_OBJS    = $(CXX_SOURCES:.cc=.o)
@@ -115,6 +115,7 @@ applets: $(BIN_DIR)/$(TARGET_BIN)
 	 ln -sf omnibox init && \
 	 ln -sf omnibox mount && \
 	 ln -sf omnibox sh && \
+	 ln -sf omnibox omniash && \
 	 ln -sf omnibox tar && \
 	 ln -sf omnibox ar && \
 	 ln -sf omnibox gzip && \
@@ -125,6 +126,8 @@ applets: $(BIN_DIR)/$(TARGET_BIN)
 	 ln -sf omnibox vi && \
 	 ln -sf omnibox ping && \
 	 ln -sf omnibox service && \
+	 ln -sf omnibox tui && \
+	 ln -sf omnibox tictactoe && \
 	 ln -sf omnibox cat && \
 	 ln -sf omnibox mkdir && \
 	 ln -sf omnibox rm && \

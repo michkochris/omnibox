@@ -26,12 +26,13 @@ int omni_vector_main(int argc, char **argv);  /* Process control */
 int omni_matrix_main(int argc, char **argv);  /* Coreutils */
 
 /* Tier 2: C++20 Heavy Lifter FFI Entry Points */
-int omni_nebula_main(int argc, char **argv);  /* Shell */
+int omni_nebula_main(int argc, char **argv);  /* Shell / Omniash */
 int omni_pulsar_main(int argc, char **argv);  /* Tar / Archive */
-int omni_quasar_main(int argc, char **argv);  /* SIMD Grep */
+int omni_quasar_main(int argc, char **argv);  /* SIMD Grep & Sed */
 int omni_horizon_main(int argc, char **argv); /* Vi / Less */
 int omni_ion_main(int argc, char **argv);     /* Network / Wget */
 int omni_titan_main(int argc, char **argv);   /* Supervisor */
+int omni_tui_main(int argc, char **argv);     /* ANSI TUI & ASCII Art */
 
 /* Autocomplete Trie Query FFI */
 int omni_autocomplete_query(const char *prefix, char ***results_out);

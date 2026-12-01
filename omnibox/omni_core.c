@@ -44,7 +44,7 @@ static const applet_entry_t k_applets[] = {
 
     /* Tier 2: C++20 Heavy Lifters */
     { "sh",         omni_nebula_main },
-    { "omniash",     omni_nebula_main },
+    { "omniash",    omni_nebula_main },
     { "tar",        omni_pulsar_main },
     { "grep",       omni_quasar_main },
     { "vi",         omni_horizon_main },
@@ -53,6 +53,8 @@ static const applet_entry_t k_applets[] = {
     { "wget",       omni_ion_main },
     { "httpd",      omni_ion_main },
     { "service",    omni_titan_main },
+    { "tui",        omni_tui_main },
+    { "tictactoe",  omni_tui_main },
     { NULL,         NULL }
 };
 
