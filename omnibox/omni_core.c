@@ -41,6 +41,7 @@ static const applet_entry_t k_applets[] = {
     { "rm",         omni_matrix_main },
     { "mkdir",      omni_matrix_main },
     { "dd",         omni_matrix_main },
+    { "sanitize",   omni_matrix_main },
 
     /* Tier 2: C++20 Heavy Lifters */
     { "sh",         omni_nebula_main },

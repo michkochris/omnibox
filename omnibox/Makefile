@@ -1,6 +1,6 @@
 # ==============================================================================
 # OMNIBOX / UPPER ECHELON — INDEPENDENT MASTER MAKEFILE
-# Clang-Only LTO Pipeline | 100% Self-Contained Flat Source Tree | Staged in _install/
+# Clang-Only LTO Pipeline | Side-by-Side Dashboard | Staged in _install/
 # ==============================================================================
 
 # --- COLOR DEFINITIONS ---
@@ -90,28 +90,26 @@ TARGET_BIN  = omnibox
 TARGET_SO   = libomnibox.so
 PREFIX     ?= /usr/local
 
-all:
-	@printf "$(C_CYAN)$(C_BOLD)==> Building 100%% Sci-Fi Sovereign Omnibox & staging into $(INSTALL_DIR)/...$(C_RESET)\n"
+# --- MASTER BUILD TARGETS ---
+compile:
+	@CC="$(CC)" CXX="$(CXX)" CFLAGS="$(CFLAGS)" CXXFLAGS="$(CXXFLAGS)" SO_CFLAGS="$(SO_CFLAGS)" SO_CXXFLAGS="$(SO_CXXFLAGS)" bash ./omni_build_columns.sh
+
+binary: compile
 	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
-	@$(MAKE) --no-print-directory $(BIN_DIR)/$(TARGET_BIN)
-	@$(MAKE) --no-print-directory $(LIB_DIR)/$(TARGET_SO)
-	@cp -f omnibox.h $(INC_DIR)/omnibox.h
-	@printf "$(C_GREEN)$(C_BOLD)==> Build & staging completed successfully! [Sci-Fi Sovereign]$(C_RESET)\n"
+	@printf "$(C_CYAN)$(C_BOLD)==> Linking master multi-call binary ($(TARGET_BIN))...$(C_RESET)\n"
+	@$(CXX) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(BIN_DIR)/$(TARGET_BIN)
 
-binary:
+shared: compile
+	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
+	@printf "$(C_CYAN)$(C_BOLD)==> Linking shared systems library ($(TARGET_SO))...$(C_RESET)\n"
+	@$(CXX) $(SO_LDFLAGS) $(SO_C_OBJS) $(SO_CXX_OBJS) -o $(LIB_DIR)/$(TARGET_SO)
+	@cp -f omnibox.h $(INC_DIR)/omnibox.h
+
+applets-links:
 	@mkdir -p $(BIN_DIR)
-	@$(MAKE) --no-print-directory $(BIN_DIR)/$(TARGET_BIN)
-	@printf "$(C_GREEN)$(C_BOLD)==> Target 'omnibox' staged in $(BIN_DIR)/.$(C_RESET)\n"
-
-shared:
-	@mkdir -p $(LIB_DIR) $(INC_DIR)
-	@$(MAKE) --no-print-directory $(LIB_DIR)/$(TARGET_SO)
-	@cp -f omnibox.h $(INC_DIR)/omnibox.h
-	@printf "$(C_GREEN)$(C_BOLD)==> Target 'libomnibox.so' staged in $(LIB_DIR)/.$(C_RESET)\n"
-
-applets: $(BIN_DIR)/$(TARGET_BIN)
 	@printf "$(C_YELLOW)==> Generating standalone applet symlinks inside $(BIN_DIR)/...$(C_RESET)\n"
 	@cd $(BIN_DIR) && \
+	 rm -f init mount sh omniash tar ar gzip xz zstd grep sed vi ping service tui tictactoe cat mkdir rm touch ls sanitize && \
 	 ln -sf omnibox init && \
 	 ln -sf omnibox mount && \
 	 ln -sf omnibox sh && \
@@ -132,66 +130,85 @@ applets: $(BIN_DIR)/$(TARGET_BIN)
 	 ln -sf omnibox mkdir && \
 	 ln -sf omnibox rm && \
 	 ln -sf omnibox touch && \
-	 ln -sf omnibox ls
-	@printf "$(C_GREEN)$(C_BOLD)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
+	 ln -sf omnibox ls && \
+	 ln -sf omnibox sanitize
+	@printf "$(C_GREEN)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
+
+applets: binary applets-links
+
+standalone-execs:
+	@mkdir -p $(BIN_DIR)
+	@printf "$(C_CYAN)$(C_BOLD)==> Compiling individual standalone applet executables into $(BIN_DIR)/...$(C_RESET)\n"
+	@for applet in init mount sh omniash tar ar gzip xz zstd grep sed vi ping service tui tictactoe cat mkdir rm touch ls sanitize; do \
+		printf "$(C_BLUE)  BUILD  standalone binary -> $$applet$(C_RESET)\n"; \
+		$(CXX) $(CXXFLAGS) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(BIN_DIR)/$$applet; \
+	done
+	@printf "$(C_GREEN)==> Standalone applet executables staged successfully in $(BIN_DIR)/.$(C_RESET)\n"
+
+standalone: binary standalone-execs
+
+all: compile
+	@mkdir -p $(BIN_DIR) $(LIB_DIR) $(INC_DIR)
+	@printf "$(C_CYAN)$(C_BOLD)==> Linking master multi-call binary ($(TARGET_BIN))...$(C_RESET)\n"
+	@$(CXX) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(BIN_DIR)/$(TARGET_BIN)
+	@printf "$(C_CYAN)$(C_BOLD)==> Linking shared systems library ($(TARGET_SO))...$(C_RESET)\n"
+	@$(CXX) $(SO_LDFLAGS) $(SO_C_OBJS) $(SO_CXX_OBJS) -o $(LIB_DIR)/$(TARGET_SO)
+	@cp -f omnibox.h $(INC_DIR)/omnibox.h
+	@$(MAKE) --no-print-directory applets-links
+	@$(MAKE) --no-print-directory standalone-execs
+	@printf "$(C_GREEN)$(C_BOLD)==> [Sci-Fi Sovereign] Full Omnibox Suite Built & Staged Successfully in $(INSTALL_DIR)/!$(C_RESET)\n"
 
 # --- CLANG PGO (PROFILE-GUIDED OPTIMIZATION) TARGET ---
 pgo:
 	@printf "$(C_CYAN)$(C_BOLD)==> [PGO Stage 1] Building with instrumentation (-fprofile-instr-generate)...$(C_RESET)\n"
 	@$(MAKE) --no-print-directory clean-all
-	@$(MAKE) --no-print-directory PGO=generate all applets
+	@$(MAKE) --no-print-directory PGO=generate all
 	@printf "$(C_YELLOW)==> [PGO Stage 2] Running representative workloads to collect profile data...$(C_RESET)\n"
 	@LLVM_PROFILE_FILE="$(BIN_DIR)/default.profraw" $(BIN_DIR)/omnibox --version || true
 	@LLVM_PROFILE_FILE="$(BIN_DIR)/default.profraw" $(BIN_DIR)/omnibox service list || true
 	@printf "$(C_CYAN)==> [PGO Stage 3] Merging raw profiles into omni.profdata...$(C_RESET)\n"
 	@llvm-profdata merge -output=omni.profdata $(BIN_DIR)/default.profraw
 	@rm -f $(BIN_DIR)/default.profraw
-	@printf "$(C_CYAN)$(C_BOLD)==> [PGO Stage 4] Rebuilding with PGO profile optimization (-fprofile-instr-use)...$(C_RESET)\n"
+	@printf "$(C_CYAN)==> [PGO Stage 4] Rebuilding with PGO profile optimization (-fprofile-instr-use)...$(C_RESET)\n"
 	@$(MAKE) --no-print-directory clean-all
-	@$(MAKE) --no-print-directory PGO=use all applets
-	@printf "$(C_GREEN)$(C_BOLD)==> [Nitrous Oxide NOS] PGO Optimization Pipeline Complete!$(C_RESET)\n"
+	@$(MAKE) --no-print-directory PGO=use all
+	@printf "$(C_GREEN)==> [Nitrous Oxide NOS] PGO Optimization Pipeline Complete!$(C_RESET)\n"
 
 # --- LLVM BOLT BINARY REORDERING TARGET ---
 bolt: $(BIN_DIR)/$(TARGET_BIN)
-	@printf "$(C_CYAN)$(C_BOLD)==> Running LLVM BOLT binary reordering analysis...$(C_RESET)\n"
+	@printf "$(C_CYAN)==> Running LLVM BOLT binary reordering analysis...$(C_RESET)\n"
 	@if command -v llvm-bolt >/dev/null 2>&1; then \
 		llvm-bolt $(BIN_DIR)/$(TARGET_BIN) -o $(BIN_DIR)/omnibox.bolt --reorder-blocks=cache --reorder-functions=hfsort; \
-		printf "$(C_GREEN)$(C_BOLD)==> LLVM BOLT optimization complete!$(C_RESET)\n"; \
+		printf "$(C_GREEN)==> LLVM BOLT optimization complete!$(C_RESET)\n"; \
 	else \
 		printf "$(C_YELLOW)==> llvm-bolt not found. Install llvm package for BOLT binary reordering.$(C_RESET)\n"; \
 	fi
 
 # --- CLANG STATIC ANALYSIS TARGET ---
 analyze:
-	@printf "$(C_CYAN)$(C_BOLD)==> Running Clang Static Analysis (scan-build) across all modules...$(C_RESET)\n"
-	scan-build --use-cc=clang --use-c++=clang++ $(MAKE) clean-all all applets
-	@printf "$(C_GREEN)$(C_BOLD)==> Static analysis inspection complete!$(C_RESET)\n"
+	@printf "$(C_CYAN)==> Running Clang Static Analysis (scan-build) across all modules...$(C_RESET)\n"
+	scan-build --use-cc=clang --use-c++=clang++ $(MAKE) clean-all all
+	@printf "$(C_GREEN)==> Static analysis inspection complete!$(C_RESET)\n"
 
 # --- OBJECT COMPILATION RULES ---
 %.o: %.c
-	@printf "$(C_BLUE)  CC     $<$(C_RESET)\n"
-	@$(CC) $(CFLAGS) -c $< -o $@
+	@# Handled by omni_build_columns.sh dashboard
 
 %.o: %.cc
-	@printf "$(C_PURPLE)  CXX    $<$(C_RESET)\n"
-	@$(CXX) $(CXXFLAGS) -c $< -o $@
+	@# Handled by omni_build_columns.sh dashboard
 
 %.so.o: %.c
-	@printf "$(C_BLUE)  CC [PIC] $<$(C_RESET)\n"
-	@$(CC) $(SO_CFLAGS) -c $< -o $@
+	@# Handled by omni_build_columns.sh dashboard
 
 %.so.o: %.cc
-	@printf "$(C_PURPLE) CX [PIC] $<$(C_RESET)\n"
-	@$(CXX) $(SO_CXXFLAGS) -c $< -o $@
+	@# Handled by omni_build_columns.sh dashboard
 
 # --- LINKING & STAGING RULES ---
 $(BIN_DIR)/$(TARGET_BIN): $(C_OBJS) $(CXX_OBJS)
-	@printf "$(C_CYAN)  LD     $(TARGET_BIN) -> $(BIN_DIR)/$(C_RESET)\n"
-	@$(CXX) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $@
+	@# Handled in targets directly
 
 $(LIB_DIR)/$(TARGET_SO): $(SO_C_OBJS) $(SO_CXX_OBJS)
-	@printf "$(C_CYAN)  LD [SO] $(TARGET_SO) -> $(LIB_DIR)/$(C_RESET)\n"
-	@$(CXX) $(SO_LDFLAGS) $(SO_C_OBJS) $(SO_CXX_OBJS) -o $@
+	@# Handled in targets directly
 
 # --- CLEANUP & UNINSTALL TARGETS ---
 clean:
@@ -209,4 +226,4 @@ uninstall:
 	@rm -f $(PREFIX)/include/omnibox.h
 	@printf "$(C_GREEN)==> Uninstallation complete.$(C_RESET)\n"
 
-.PHONY: all binary shared applets pgo bolt analyze clean clean-all uninstall
+.PHONY: all compile binary shared applets applets-links standalone standalone-execs pgo bolt analyze clean clean-all uninstall

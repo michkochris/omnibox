@@ -6,7 +6,7 @@
  * - Layer Tier:  Tier 1 (Kernel & Metal Floor)
  * - Language:    ANSI C89 (Zero Heap Allocation / Safe I/O)
  * - Description: Implements high-performance coreutils applets (cat, mkdir,
- *                rm, touch, ls) consuming absorbed Layer-1 primitives.
+ *                rm, touch, ls, sanitize) consuming absorbed Layer-1 primitives.
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GPLv3.
@@ -29,6 +29,7 @@
 #include "omni_neomatter.h"
 #include "omni_voidmatter.h"
 #include "omni_spinmatter.h"
+#include "omni_antimatter.h"
 
 static int applet_cat(int argc, char **argv) {
     int i;
@@ -119,24 +120,35 @@ static int applet_ls(int argc, char **argv) {
     return 0;
 }
 
+static int applet_sanitize(int argc, char **argv) {
+    (void)argc; (void)argv;
+    printf("[Antimatter] Initializing decontamination chamber & purging cross-target residue...\n");
+    omni_antimatter_plunger(1);
+    omni_antimatter_purge();
+    printf("[Antimatter] ✅ Build environment sterilized and restored to pure baseline.\n");
+    return 0;
+}
+
 int omni_matrix_main(int argc, char **argv) {
     if (argc < 1) return 1;
 
     const char *slash = strrchr(argv[0], '/');
     const char *prog = slash ? slash + 1 : argv[0];
 
-    if (strcmp(prog, "cat") == 0)   return applet_cat(argc, argv);
-    if (strcmp(prog, "mkdir") == 0) return applet_mkdir(argc, argv);
-    if (strcmp(prog, "rm") == 0)    return applet_rm(argc, argv);
-    if (strcmp(prog, "touch") == 0) return applet_touch(argc, argv);
-    if (strcmp(prog, "ls") == 0)    return applet_ls(argc, argv);
+    if (strcmp(prog, "cat") == 0)      return applet_cat(argc, argv);
+    if (strcmp(prog, "mkdir") == 0)    return applet_mkdir(argc, argv);
+    if (strcmp(prog, "rm") == 0)       return applet_rm(argc, argv);
+    if (strcmp(prog, "touch") == 0)    return applet_touch(argc, argv);
+    if (strcmp(prog, "ls") == 0)       return applet_ls(argc, argv);
+    if (strcmp(prog, "sanitize") == 0) return applet_sanitize(argc, argv);
 
     if (argc > 1) {
-        if (strcmp(argv[1], "cat") == 0)   return applet_cat(argc - 1, argv + 1);
-        if (strcmp(argv[1], "mkdir") == 0) return applet_mkdir(argc - 1, argv + 1);
-        if (strcmp(argv[1], "rm") == 0)    return applet_rm(argc - 1, argv + 1);
-        if (strcmp(argv[1], "touch") == 0) return applet_touch(argc - 1, argv + 1);
-        if (strcmp(argv[1], "ls") == 0)    return applet_ls(argc - 1, argv + 1);
+        if (strcmp(argv[1], "cat") == 0)      return applet_cat(argc - 1, argv + 1);
+        if (strcmp(argv[1], "mkdir") == 0)    return applet_mkdir(argc - 1, argv + 1);
+        if (strcmp(argv[1], "rm") == 0)       return applet_rm(argc - 1, argv + 1);
+        if (strcmp(argv[1], "touch") == 0)    return applet_touch(argc - 1, argv + 1);
+        if (strcmp(argv[1], "ls") == 0)       return applet_ls(argc - 1, argv + 1);
+        if (strcmp(argv[1], "sanitize") == 0) return applet_sanitize(argc - 1, argv + 1);
     }
 
     return applet_ls(argc, argv);
