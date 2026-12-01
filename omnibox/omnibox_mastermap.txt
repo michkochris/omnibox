@@ -32,7 +32,7 @@ Sci-Fi Module Name     | Real-World Systems Component & Architectural Role
   omni_matrix.c        | **The Grid Fabric:** Core filesystem I/O primitives (`cat`, `cp`, `mv`, `rm`, `mkdir`, `touch`, `dd`).
 
 [TIER 2: HEAVY LIFTERS — PURE C++20 VIA FFI]
-  omni_nebula.cc       | **The Gas Cloud (`omnish`):** Interactive POSIX command interpreter and script execution engine.
+  omni_nebula.cc       | **The Gas Cloud (`omniash`):** Interactive POSIX command interpreter and script execution engine.
   omni_pulsar.cc       | **The High-Energy Streamer:** Multi-threaded archive streaming and compression (`tar`, `ar`, `cpio`, `gzip`, `xz`, `zstd`).
   omni_quasar.cc       | **The Deep Space Beacon:** High-speed text pattern matching and SIMD search engine (`grep`).
   omni_horizon.cc      | **The Event Horizon:** Lightweight text editor and memory-mapped file pager (`vi` / `less`).

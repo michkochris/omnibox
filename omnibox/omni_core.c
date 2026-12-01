@@ -44,7 +44,7 @@ static const applet_entry_t k_applets[] = {
 
     /* Tier 2: C++20 Heavy Lifters */
     { "sh",         omni_nebula_main },
-    { "omnish",     omni_nebula_main },
+    { "omniash",     omni_nebula_main },
     { "tar",        omni_pulsar_main },
     { "grep",       omni_quasar_main },
     { "vi",         omni_horizon_main },

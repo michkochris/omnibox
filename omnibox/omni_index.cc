@@ -24,7 +24,7 @@
 static const std::vector<std::string_view> k_autocomplete_registry = {
     "init", "mount", "umount", "insmod", "rmmod", "modprobe",
     "kill", "nice", "cat", "cp", "mv", "rm", "mkdir", "dd",
-    "sh", "omnish", "tar", "grep", "vi", "less", "ping",
+    "sh", "omniash", "tar", "grep", "vi", "less", "ping",
     "wget", "httpd", "service"
 };
 

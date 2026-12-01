@@ -40,7 +40,7 @@ sovereign root PID 1 initialization and supervision engine.
                                   decompression/streaming core)
   * `omni_quasar.cc`         -> grep (SIMD/DFA engine), sed, awk, diff, patch,
                                   find, xargs, sort, uniq, cut, tr
-  * `omni_nebula.cc`         -> omnish (POSIX + fast AST execution, job control)
+  * `omni_nebula.cc`         -> omniash (POSIX + fast AST execution, job control)
   * `omni_horizon.cc`        -> vi / hex viewer / pager (less)
   * `omni_ion.cc`            -> ip, ping, wget/fetch, nc, httpd, dhcp client,
                                   tftp/ftp (clean async/epoll C++ state machines)

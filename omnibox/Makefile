@@ -121,6 +121,7 @@ applets: $(BIN_DIR)/$(TARGET_BIN)
 	 ln -sf omnibox xz && \
 	 ln -sf omnibox zstd && \
 	 ln -sf omnibox grep && \
+	 ln -sf omnibox sed && \
 	 ln -sf omnibox vi && \
 	 ln -sf omnibox ping && \
 	 ln -sf omnibox service && \

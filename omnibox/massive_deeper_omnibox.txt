@@ -1,55 +1,58 @@
 ================================================================================
-MASSIVE_DEEPER_OMNIBOX.TXT — The Applet Expansion & Superior Redesign Masterplan
-Extending Omnibox into a Massive, Production-Grade Coreutils & Userspace Suite
+MASSIVE_DEEPER_OMNIBOX.TXT — The LFS Coreutils & Omnish Shell Masterplan
+Extending Omnibox into a Massive, Production-Grade Linux From Scratch (LFS) Suite
 ================================================================================
 
-1. EXECUTIVE VISION: BEYOND BASIC UTILITIES
+1. EXECUTIVE VISION: THE LFS USERSPACE CONQUEST & OMNISH SHELL
 --------------------------------------------------------------------------------
 Omnibox is scaling from a foundational PID 1 / multi-call kernel core into a
-massive, production-grade userspace ecosystem. By "window shopping" through
-classic Linux coreutils and utility source packages, we analyze existing design
-patterns not to copy them, but to engineer clean-room C89/C++ implementations
-that surpass them in execution speed, memory safety, and binary footprint.
+massive, production-grade Linux From Scratch (LFS) userspace ecosystem. Central
+to this conquest is **Omnish (`omni_nebula.cc`)**, a masterclass GPLv3 clean-room
+POSIX shell designed to rival GNU Bash while integrating directly with our
+pre-compiled binary autocomplete engine (`omni_index.cc`).
+
+A master-class shell is the ultimate master control program—not only executing
+interactive scripts, but orchestrating the building of cross-architecture targets,
+assembling sysroots, and automating complete Linux From Scratch (LFS) bootstrap pipelines.
 
 ---
 
-2. THE MASSIVE APPLET EXPANSION ROADMAP (TIERED BY DOMAIN)
+2. THE LFS COREUTILS & UTILITY EXPANSION ROADMAP
 --------------------------------------------------------------------------------
 
-[DOMAIN I: CORE FILESYSTEM & FILE MANIPULATION (PURE C89)]
-  * `ls` (omni_matrix.c): Enhanced directory listing with colorized file types,
-    inode tracking, and recursive tree traversal.
-  * `df` & `du`: High-speed filesystem disk space and directory usage analyzer
-    utilizing direct `statvfs` syscalls.
-  * `ln`, `chmod`, `chown`, `touch`, `readlink`: Robust POSIX metadata operators
-    backed by Layer-1 rawmatter primitives.
+[DOMAIN I: CORE FILESYSTEM & FILE UTILITIES (PURE C89 - LAYER 1)]
+  * `ls`, `cat`, `mkdir`, `rm`, `touch`, `cp`, `mv`, `chmod`, `chown` (omni_matrix.c):
+    Robust POSIX file operators backed by absorbed Layer-1 matter primitives (`neomatter`, `voidmatter`, `spinmatter`).
+  * `df` & `du`: High-speed filesystem disk space and directory usage analyzer.
 
-[DOMAIN II: PROCESS & SYSTEM OBSERVABILITY (PURE C89 / C++)]
-  * `ps` & `top` (omni_vector.c / omni_titan.cc): Direct `/proc` parsing engine
-    streaming process telemetry, CPU utilization, and thread states with zero allocation.
-  * `free` & `uptime`: System memory stats and load average inspection via
-    structured `/proc/meminfo` and `/proc/loadavg` parsing.
+[DOMAIN II: TEXT SEARCH & STREAM EDITORS (PURE C++20 - LAYER 3)]
+  * `grep` & `sed` (omni_quasar.cc): High-performance SIMD pattern matching and
+    stream substitution engine.
+  * `awk`, `diff`, `cmp`: Pattern scanning, processing, and file comparison engines.
 
-[DOMAIN III: ARCHIVAL & STREAMING COMPRESSION (C++20 VIA FFI)]
-  * `tar`, `ar`, `cpio` (omni_pulsar.cc): High-speed multi-threaded archive
-    extraction and creation supporting USTAR, GNU, and PAX formats.
-  * Compression orchestrator (`gzip`, `xz`, `zstd`): Pluggable stream filters
-    backed by our embedded C89 `fluxmatter` engine.
+[DOMAIN III: ARCHIVAL & STREAMING COMPRESSION (PURE C++20 / C89 - LAYER 3)]
+  * `tar`, `ar`, `cpio` (omni_pulsar.cc): Multi-threaded archive streaming
+    supporting USTAR, GNU, and PAX formats.
+  * `gzip`, `xz`, `zstd`: Pluggable compression filters backed by `fluxmatter`.
 
-[DOMAIN IV: TEXT SEARCH & FILTERING (C++20 / C89)]
-  * `grep` (omni_quasar.cc): High-performance SIMD-accelerated pattern matching
-    and DFA regex engine.
-  * `find` & `xargs`: Recursive directory tree traversal and command-line execution
-    orchestrator.
+[DOMAIN IV: THE OMNISH COMMAND CENTER (PURE C++20 - LAYER 3)]
+  * `sh` / `omniash` (omni_nebula.cc): POSIX-compliant script interpreter featuring
+    fast AST execution, job control, and zero-allocation binary autocomplete (`omni_index.cc`).
+  * Cross-Arch Orchestration: Built-in scripting capabilities designed to automate
+    complex multi-stage toolchain builds and sysroot packing.
+
+[DOMAIN V: SEARCH, IDENTIFICATION & BUILD SUITE]
+  * `find` & `xargs`: Recursive directory hierarchy traversal and command execution.
+  * `file`: Magic-number file type identification engine.
+  * `patch` & `make`: Source patching and build orchestration.
 
 ---
 
 3. THE CLEAN-ROOM SUPERIORITY METHODOLOGY
 --------------------------------------------------------------------------------
-1. **Window Shopping & Analysis:** Inspect standard Linux utility source code for
-   edge cases, POSIX flag compliance, and failure modes.
-2. **Clean-Room Rewrite:** Implement a superior version from scratch in ANSI C89
-   or C++20, enforcing zero-allocation arenas and bomb guards (`max_bytes`).
-3. **Clang LTO & BOLT Optimization:** Lower into unified LLVM IR bitcode, inlining
-   utility helpers directly into the multi-call router via ThinLTO.
+1. **Behavioral Study:** Analyze POSIX/LFS specifications and expected behaviors.
+2. **Clean-Room Implementation:** Write superior, zero-allocation C89 or C++20
+   versions from scratch in our flat source tree (`omnibox/`).
+3. **Clang LTO & BOLT Optimization:** Weld every new applet into our unified LLVM IR
+   bitcode pipeline for cross-module function inlining.
 ================================================================================
