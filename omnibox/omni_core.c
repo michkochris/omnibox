@@ -73,6 +73,12 @@ OMNI_API const char* omni_get_version(void) {
 
 OMNI_API int omni_dispatch_call(const char *applet_name, int argc, char **argv) {
     int i;
+
+    if (strcmp(applet_name, "--version") == 0 || strcmp(applet_name, "-v") == 0 || strcmp(applet_name, "version") == 0) {
+        printf("%s\n", omni_get_version());
+        return 0;
+    }
+
     for (i = 0; k_applets[i].name != NULL; i++) {
         if (strcmp(k_applets[i].name, applet_name) == 0) {
             return k_applets[i].func(argc, argv);
@@ -81,6 +87,10 @@ OMNI_API int omni_dispatch_call(const char *applet_name, int argc, char **argv) 
 
     /* Fallback: If invoked as 'omnibox' with subcommand */
     if (argc > 1 && strcmp(applet_name, "omnibox") == 0) {
+        if (strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-v") == 0 || strcmp(argv[1], "version") == 0) {
+            printf("%s\n", omni_get_version());
+            return 0;
+        }
         return omni_dispatch_call(argv[1], argc - 1, argv + 1);
     }
 

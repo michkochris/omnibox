@@ -10,6 +10,13 @@
 
 ---
 
+## 💎🛡️ The Platinum Shield (GPLv3)
+
+> **GPLv3 is the platinum shield of open source software and freedom.**  
+> *Turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.*
+
+---
+
 ## 🚀 Executive Overview
 
 **Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (such as BusyBox) through rigorous scientific engineering and uncompromising compiler synergy. 
@@ -24,32 +31,43 @@ All implementation files sit **completely flat** inside the root `omnibox/` dire
 
 | Layer | Language | Modules | Core Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Layer 1: Metal & Kernel Floor** | **Pure C89** | `omni_core.c`<br>`omni_solaris.c`<br>`omni_orbit.c`<br>`omni_vanguard.c`<br>`omni_vector.c`<br>`omni_matrix.c` | **PID 1 & Syscalls:** Direct Linux syscall wrappers, Upper Echelon PID 1 root initialization (`omni_solaris.c`), signal reaping (`SIGCHLD`), mounts (`omni_orbit.c`), module loading (`omni_vanguard.c`), signaling (`omni_vector.c`), and core file primitives (`omni_matrix.c`). Zero heap allocation (`malloc`-free) in PID 1. |
+| **Layer 1: Metal & Kernel Floor** | **Pure C89** | `omni_core.c`<br>`omni_solaris.c`<br>`omni_orbit.c`<br>`omni_vanguard.c`<br>`omni_vector.c`<br>`omni_matrix.c`<br>`omni_*_matter.c` | **PID 1 & Syscalls:** Direct Linux syscall wrappers, Upper Echelon PID 1 root initialization (`omni_solaris.c`), signal reaping (`SIGCHLD`), mounts (`omni_orbit.c`), module loading (`omni_vanguard.c`), signaling (`omni_vector.c`), and core file primitives (`omni_matrix.c`). Zero heap allocation (`malloc`-free) in PID 1. |
 | **Layer 2: FFI & Master Header** | **C89 / C++** | `omni_bridge.h`<br>`omnibox.h` | **Interoperability:** Flat `extern "C"` ABI bridge connecting the C89 dispatcher to C++ subsystems, plus the single master header (`omnibox.h`) for `libomnibox.so` consumers. |
-| **Layer 3: Heavy Lifters** | **Pure C++20** | `omni_nebula.cc`<br>`omni_pulsar.cc`<br>`omni_quasar.cc`<br>`omni_horizon.cc`<br>`omni_ion.cc`<br>`omni_index.cc`<br>`omni_titan.cc` | **Complex State & Logic:** POSIX shell (`omnish`), multi-threaded archive streaming (`tar`), SIMD text pattern matching (`grep`), text editor (`vi`), network stack (`ping`/`httpd`/`wget`), hybrid binary autocomplete Patricia Trie, and daemon supervisor. |
+| **Layer 3: Heavy Lifters** | **Pure C++20** | `omni_nebula.cc`<br>`omni_pulsar.cc`<br>`omni_quasar.cc`<br>`omni_horizon.cc`<br>`omni_ion.cc`<br>`omni_titan.cc`<br>`omni_index.cc` | **Complex State & Logic:** POSIX shell (`omnish`), multi-threaded archive streaming (`tar`), SIMD text pattern matching (`grep`), text editor (`vi`), network stack (`ping`/`httpd`/`wget`), hybrid binary autocomplete Patricia Trie, and daemon supervisor. |
 
 ---
 
-## 🛠️ Build & Staging (`_install/`)
+## 🛠️ Build & Compilation Instructions (Clang-Only Contract)
 
-Omnibox enforces a strict **Clang-Only** build system utilizing LLVM IR unification, ThinLTO (`-flto=thin`), `-fno-semantic-interposition`, and `lld`. All deliverables are cleanly staged into `_install/`:
+Omnibox enforces a strict **Clang-Only** build system utilizing LLVM IR unification, ThinLTO (`-flto=thin`), `-fno-semantic-interposition`, and `lld`. 
+
+### Prerequisites
+Ensure `clang`, `clang++`, and `lld` are installed on your system:
+```bash
+# Ubuntu / Debian / Kali Linux
+sudo apt-get install -y clang lld llvm
+```
+
+### Build & Staging Commands
+Navigate into the `omnibox/` directory and use the colorized master Makefile:
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/YOUR_USERNAME/omnibox.git
-cd omnibox/omnibox
+cd omnibox/
 
-# 2. Build and stage binaries, shared library, and master header into _install/
-make all
+# 1. Build and stage binaries, shared library, and export headers into _install/
+CC=clang CXX=clang++ make all
 
-# 3. Generate standalone applet symlinks inside _install/bin/
+# 2. Generate standalone applet symlinks inside _install/bin/
 make applets
 
-# Build static musl libc binary
-make all STATIC=1
+# 3. Optional: Build static musl libc binary
+CC=musl-gcc CXX="clang++ --target=x86_64-linux-musl" make all STATIC=1
 
-# Debug build (-g -O0)
-make all DEBUG=1
+# 4. Optional: Run Clang Static Analysis (scan-build)
+make analyze
+
+# 5. Optional: Run Profile-Guided Optimization (PGO) pipeline
+make pgo
 
 # Deep clean all intermediates and staging directory
 make clean-all
@@ -57,7 +75,7 @@ make clean-all
 
 ### Staged Artifact Layout (`_install/`):
 * `_install/bin/omnibox` — Master multi-call binary
-* `_install/bin/init`, `mount`, `sh`, `tar`, `grep`, `vi`, `ping` — Standalone applet symlinks
+* `_install/bin/init`, `mount`, `sh`, `tar`, `ar`, `gzip`, `xz`, `zstd`, `grep`, `vi`, `ping`, `service` — Standalone applet symlinks
 * `_install/lib/libomnibox.so` — Reusable shared systems library
 * `_install/include/omnibox.h` — Single master export header
 
@@ -65,7 +83,7 @@ make clean-all
 
 ## 💎 Using `libomnibox.so` in External Projects
 
-External C and C++ developers can embed Omnibox's high-speed engine directly into their own applications by including the single master header:
+External C and C++ developers can embed Omnibox's high-speed engine directly into their own applications by including the single master header and linking with `-lomnibox`:
 
 ```c
 #include "omnibox.h"

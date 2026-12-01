@@ -18,9 +18,15 @@ CC      = clang
 CXX     = clang++
 LD      = ld.lld
 
+# --- INTELLIGENT CLANG-ONLY TOOLCHAIN ENFORCEMENT ---
+ifeq ($(findstring clang,$(shell $(CC) --version 2>/dev/null)),)
+  $(error $(C_RED)[NOS FATAL] Omnibox enforces a strict Clang-Only compiler contract. '$(CC)' is not Clang. Aborting build.$(C_RESET))
+endif
+
 # --- BUILD SWITCHES ---
 STATIC ?= 0
 DEBUG  ?= 0
+PGO    ?= 0
 
 ifeq ($(DEBUG),1)
   OPT_FLAGS = -g -O0 -DDEBUG
@@ -36,12 +42,21 @@ else
   STATIC_FLAGS =
 endif
 
+# PGO profile flags
+ifeq ($(PGO),generate)
+  PGO_FLAGS = -fprofile-instr-generate
+else ifeq ($(PGO),use)
+  PGO_FLAGS = -fprofile-instr-use=omni.profdata
+else
+  PGO_FLAGS =
+endif
+
 # Compression libraries integration
 LIBS = -lz -llzma -lzstd
 
-CFLAGS  = -std=c89 -Wall -Wextra $(OPT_FLAGS) -flto=thin $(STATIC_FLAGS) -DRUNEPKG_HAVE_ZLIB -DRUNEPKG_HAVE_LZMA -DRUNEPKG_HAVE_ZSTD -Wno-c11-extensions -D_GNU_SOURCE -D_XOPEN_SOURCE=700
-CXXFLAGS= -std=c++20 -Wall -Wextra $(OPT_FLAGS) -fno-exceptions -fno-rtti -flto=thin $(STATIC_FLAGS)
-LDFLAGS = -fuse-ld=lld -flto=thin $(STATIC_FLAGS) $(LIBS)
+CFLAGS  = -std=c89 -Wall -Wextra $(OPT_FLAGS) -flto=thin $(STATIC_FLAGS) $(PGO_FLAGS) -DRUNEPKG_HAVE_ZLIB -DRUNEPKG_HAVE_LZMA -DRUNEPKG_HAVE_ZSTD -Wno-c11-extensions -D_GNU_SOURCE -D_XOPEN_SOURCE=700
+CXXFLAGS= -std=c++20 -Wall -Wextra $(OPT_FLAGS) -fno-exceptions -fno-rtti -flto=thin $(STATIC_FLAGS) $(PGO_FLAGS)
+LDFLAGS = -fuse-ld=lld -flto=thin $(STATIC_FLAGS) $(PGO_FLAGS) $(LIBS)
 
 # Shared library build flags
 SO_CFLAGS  = $(CFLAGS) -fPIC -fvisibility=hidden -DOMNIBOX_BUILD_SHARED
@@ -110,6 +125,38 @@ applets: $(BIN_DIR)/$(TARGET_BIN)
 	 ln -sf omnibox ping
 	@printf "$(C_GREEN)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
 
+# --- CLANG PGO (PROFILE-GUIDED OPTIMIZATION) TARGET ---
+pgo:
+	@printf "$(C_CYAN)$(C_BOLD)==> [PGO Stage 1] Building with instrumentation (-fprofile-instr-generate)...$(C_RESET)\n"
+	@$(MAKE) --no-print-directory clean-all
+	@$(MAKE) --no-print-directory PGO=generate all applets
+	@printf "$(C_YELLOW)==> [PGO Stage 2] Running representative workloads to collect profile data...$(C_RESET)\n"
+	@LLVM_PROFILE_FILE="$(BIN_DIR)/default.profraw" $(BIN_DIR)/omnibox --version || true
+	@LLVM_PROFILE_FILE="$(BIN_DIR)/default.profraw" $(BIN_DIR)/omnibox service list || true
+	@printf "$(C_CYAN)==> [PGO Stage 3] Merging raw profiles into omni.profdata...$(C_RESET)\n"
+	@llvm-profdata merge -output=omni.profdata $(BIN_DIR)/default.profraw
+	@rm -f $(BIN_DIR)/default.profraw
+	@printf "$(C_CYAN)$(C_BOLD)==> [PGO Stage 4] Rebuilding with PGO profile optimization (-fprofile-instr-use)...$(C_RESET)\n"
+	@$(MAKE) --no-print-directory clean-all
+	@$(MAKE) --no-print-directory PGO=use all applets
+	@printf "$(C_GREEN)$(C_BOLD)==> [Nitrous Oxide NOS] PGO Optimization Pipeline Complete!$(C_RESET)\n"
+
+# --- LLVM BOLT BINARY REORDERING TARGET ---
+bolt: $(BIN_DIR)/$(TARGET_BIN)
+	@printf "$(C_CYAN)$(C_BOLD)==> Running LLVM BOLT binary reordering analysis...$(C_RESET)\n"
+	@if command -v llvm-bolt >/dev/null 2>&1; then \
+		llvm-bolt $(BIN_DIR)/$(TARGET_BIN) -o $(BIN_DIR)/omnibox.bolt --reorder-blocks=cache --reorder-functions=hfsort; \
+		printf "$(C_GREEN)$(C_BOLD)==> LLVM BOLT optimization complete!$(C_RESET)\n"; \
+	else \
+		printf "$(C_YELLOW)==> llvm-bolt not found. Install llvm package for BOLT binary reordering.$(C_RESET)\n"; \
+	fi
+
+# --- CLANG STATIC ANALYSIS TARGET ---
+analyze:
+	@printf "$(C_CYAN)$(C_BOLD)==> Running Clang Static Analysis (scan-build) across all modules...$(C_RESET)\n"
+	scan-build --use-cc=clang --use-c++=clang++ $(MAKE) clean-all all applets
+	@printf "$(C_GREEN)$(C_BOLD)==> Static analysis inspection complete!$(C_RESET)\n"
+
 # --- OBJECT COMPILATION RULES ---
 %.o: %.c
 	@printf "$(C_BLUE)  CC     $<$(C_RESET)\n"
@@ -143,7 +190,7 @@ clean:
 
 clean-all:
 	@printf "$(C_RED)==> Deep cleaning all intermediates and staging directory ($(INSTALL_DIR)/)...$(C_RESET)\n"
-	@rm -rf $(INSTALL_DIR) *.o *.so.o *.a *.profdata omnibox libomnibox.so
+	@rm -rf $(INSTALL_DIR) *.o *.so.o *.a *.profdata omnibox libomnibox.so omni.profdata default.profraw
 
 uninstall:
 	@printf "$(C_RED)==> Removing installed Omnibox binaries and libraries from $(PREFIX)...$(C_RESET)\n"
@@ -152,4 +199,4 @@ uninstall:
 	@rm -f $(PREFIX)/include/omnibox.h
 	@printf "$(C_GREEN)==> Uninstallation complete.$(C_RESET)\n"
 
-.PHONY: all binary shared applets clean clean-all uninstall
+.PHONY: all binary shared applets pgo bolt analyze clean clean-all uninstall

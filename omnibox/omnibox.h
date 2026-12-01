@@ -39,6 +39,7 @@ typedef int (*omni_applet_fn)(int argc, char **argv);
 OMNI_API int omni_library_init(void);
 OMNI_API int omni_dispatch_call(const char *applet_name, int argc, char **argv);
 OMNI_API const char* omni_get_version(void);
+OMNI_API int omni_autocomplete_query(const char *prefix, char ***results_out);
 
 #ifdef __cplusplus
 }
