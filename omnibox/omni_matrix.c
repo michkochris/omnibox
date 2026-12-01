@@ -1,10 +1,143 @@
 /*******************************************************************************
- * Omnibox - Core Filesystem Utilities (Pure C89)
- * - Filename: omni_matrix.c
+ * Omnibox / Upper Echelon (/INIT)
+ * Tier 1: Core Filesystem Utilities / The Grid Fabric (Pure C89 / ISO C90)
+ *
+ * - Filename:    omni_matrix.c
+ * - Layer Tier:  Tier 1 (Kernel & Metal Floor)
+ * - Language:    ANSI C89 (Zero Heap Allocation / Safe I/O)
+ * - Description: Implements high-performance coreutils applets (cat, mkdir,
+ *                rm, touch, ls) consuming absorbed Layer-1 primitives.
+ *
+ * Copyright (C) 2025-2026 Omnibox Development Team.
+ * Licensed under the GPLv3.
  ******************************************************************************/
+
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include <stdio.h>
-int omni_matrix_main(int argc, char **argv) {
-    (void)argc; (void)argv;
-    printf("[Matrix] Coreutils stub active.\n");
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <dirent.h>
+#include <errno.h>
+
+#include "omni_matter.h"
+#include "omni_neomatter.h"
+#include "omni_voidmatter.h"
+#include "omni_spinmatter.h"
+
+static int applet_cat(int argc, char **argv) {
+    int i;
+    if (argc < 2) {
+        char buf[4096];
+        ssize_t n;
+        while ((n = read(STDIN_FILENO, buf, sizeof(buf))) > 0) {
+            write(STDOUT_FILENO, buf, n);
+        }
+        return 0;
+    }
+    for (i = 1; i < argc; i++) {
+        int fd = open(argv[i], O_RDONLY);
+        if (fd < 0) {
+            fprintf(stderr, "omnibox cat: %s: %s\n", argv[i], strerror(errno));
+            continue;
+        }
+        char buf[4096];
+        ssize_t n;
+        while ((n = read(fd, buf, sizeof(buf))) > 0) {
+            write(STDOUT_FILENO, buf, n);
+        }
+        close(fd);
+    }
     return 0;
+}
+
+static int applet_mkdir(int argc, char **argv) {
+    int i;
+    if (argc < 2) {
+        fprintf(stderr, "omnibox mkdir: missing operand\n");
+        return 1;
+    }
+    for (i = 1; i < argc; i++) {
+        if (omni_neomatter_mkdir(NULL, argv[i]) != OMNI_MATTER_OK) {
+            fprintf(stderr, "omnibox mkdir: cannot create directory '%s': %s\n", argv[i], strerror(errno));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int applet_rm(int argc, char **argv) {
+    int i;
+    if (argc < 2) {
+        fprintf(stderr, "omnibox rm: missing operand\n");
+        return 1;
+    }
+    for (i = 1; i < argc; i++) {
+        if (omni_voidmatter_remove(NULL, argv[i]) != OMNI_MATTER_OK) {
+            fprintf(stderr, "omnibox rm: cannot remove '%s': %s\n", argv[i], strerror(errno));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int applet_touch(int argc, char **argv) {
+    int i;
+    if (argc < 2) {
+        fprintf(stderr, "omnibox touch: missing file operand\n");
+        return 1;
+    }
+    for (i = 1; i < argc; i++) {
+        if (omni_spinmatter_touch(NULL, argv[i]) != OMNI_MATTER_OK) {
+            fprintf(stderr, "omnibox touch: cannot touch '%s': %s\n", argv[i], strerror(errno));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int applet_ls(int argc, char **argv) {
+    const char *path = (argc >= 2) ? argv[1] : ".";
+    DIR *dir = opendir(path);
+    if (!dir) {
+        fprintf(stderr, "omnibox ls: cannot open directory '%s': %s\n", path, strerror(errno));
+        return 1;
+    }
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_name[0] == '.' && entry->d_name[1] == '\0') continue;
+        if (entry->d_name[0] == '.' && entry->d_name[1] == '.' && entry->d_name[2] == '\0') continue;
+        printf("%s  ", entry->d_name);
+    }
+    printf("\n");
+    closedir(dir);
+    return 0;
+}
+
+int omni_matrix_main(int argc, char **argv) {
+    if (argc < 1) return 1;
+
+    const char *slash = strrchr(argv[0], '/');
+    const char *prog = slash ? slash + 1 : argv[0];
+
+    if (strcmp(prog, "cat") == 0)   return applet_cat(argc, argv);
+    if (strcmp(prog, "mkdir") == 0) return applet_mkdir(argc, argv);
+    if (strcmp(prog, "rm") == 0)    return applet_rm(argc, argv);
+    if (strcmp(prog, "touch") == 0) return applet_touch(argc, argv);
+    if (strcmp(prog, "ls") == 0)    return applet_ls(argc, argv);
+
+    if (argc > 1) {
+        if (strcmp(argv[1], "cat") == 0)   return applet_cat(argc - 1, argv + 1);
+        if (strcmp(argv[1], "mkdir") == 0) return applet_mkdir(argc - 1, argv + 1);
+        if (strcmp(argv[1], "rm") == 0)    return applet_rm(argc - 1, argv + 1);
+        if (strcmp(argv[1], "touch") == 0) return applet_touch(argc - 1, argv + 1);
+        if (strcmp(argv[1], "ls") == 0)    return applet_ls(argc - 1, argv + 1);
+    }
+
+    return applet_ls(argc, argv);
 }

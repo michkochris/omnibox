@@ -122,8 +122,14 @@ applets: $(BIN_DIR)/$(TARGET_BIN)
 	 ln -sf omnibox zstd && \
 	 ln -sf omnibox grep && \
 	 ln -sf omnibox vi && \
-	 ln -sf omnibox ping
-	@printf "$(C_GREEN)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
+	 ln -sf omnibox ping && \
+	 ln -sf omnibox service && \
+	 ln -sf omnibox cat && \
+	 ln -sf omnibox mkdir && \
+	 ln -sf omnibox rm && \
+	 ln -sf omnibox touch && \
+	 ln -sf omnibox ls
+	@printf "$(C_GREEN)$(C_BOLD)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
 
 # --- CLANG PGO (PROFILE-GUIDED OPTIMIZATION) TARGET ---
 pgo:
@@ -190,7 +196,7 @@ clean:
 
 clean-all:
 	@printf "$(C_RED)==> Deep cleaning all intermediates and staging directory ($(INSTALL_DIR)/)...$(C_RESET)\n"
-	@rm -rf $(INSTALL_DIR) *.o *.so.o *.a *.profdata omnibox libomnibox.so omni.profdata default.profraw
+	@rm -rf $(INSTALL_DIR) *.o *.so.o *.a *.profdata omnibox libomnibox.so omni.profdata $(BIN_DIR)/default.profraw
 
 uninstall:
 	@printf "$(C_RED)==> Removing installed Omnibox binaries and libraries from $(PREFIX)...$(C_RESET)\n"
