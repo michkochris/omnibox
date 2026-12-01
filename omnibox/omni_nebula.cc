@@ -6,7 +6,8 @@
  * - Layer Tier:  Tier 2 (High-Level Heavy Lifters)
  * - Language:    C++20 (-fno-exceptions -fno-rtti)
  * - Description: Implements the masterclass POSIX-compatible shell (omniash)
- *                with direct environ integration, tokenization, pipes, and redirection.
+ *                with direct environ integration, tokenization, pipes, redirection,
+ *                and batch script execution (.sh).
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GPLv3.
@@ -18,6 +19,7 @@
 #include <vector>
 #include <algorithm>
 #include <sstream>
+#include <fstream>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
@@ -238,8 +240,30 @@ static int execute_command(const std::vector<std::string> &tokens) {
 
 extern "C" int omni_nebula_main(int argc, char **argv) {
     if (argc > 1) {
-        std::cerr << "omni_nebula: batch script execution mode not yet implemented for file: " << argv[1] << "\n";
-        return 1;
+        /* Batch script execution mode (.sh) */
+        const char *script_path = argv[1];
+        std::ifstream file(script_path);
+        if (!file.is_open()) {
+            std::cerr << "omniash: cannot open script file: " << script_path << "\n";
+            return 1;
+        }
+
+        std::string line;
+        int last_status = 0;
+        while (std::getline(file, line)) {
+            size_t start = line.find_first_not_of(" \t\r\n");
+            if (start == std::string::npos || line[start] == '#') {
+                continue;
+            }
+            std::string_view trimmed(line);
+            trimmed.remove_prefix(start);
+
+            auto tokens = tokenize_line(trimmed);
+            if (!tokens.empty()) {
+                last_status = execute_command(tokens);
+            }
+        }
+        return last_status;
     }
 
     std::cout << "=================================================================\n";
