@@ -1,11 +1,9 @@
+# <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
+**Echelon /INIT upper echelon init**
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Architecture](https://img.shields.io/badge/Architecture-C89%20%7C%20C%2B%2B%20FFI%20%7C%20Clang%20LTO-cyan.svg)]()
 
-# <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
-
 💎 **Gemini AI Architect**
-
-> 🪐 **Echelon /INIT upper echelon init**
 
 > [!CAUTION]
 > `BUILD STATE:` `IN_PROGRESS` // `SLOW STABLE`  
