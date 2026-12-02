@@ -13,7 +13,7 @@
 > ```text
 > [!] Long-term architectural design choices to make.
 > ```
-> Long-haul, deliberate build. Expect deep structural additions until `v1.0` breaks...
+> ⚡ Long-haul, deliberate build. Expect deep structural additions until `v1.0` breaks...
 
 🧊 **Omnibox** is truly a high octane, high performance pure c89 low level core and extended c++ FFI clang highly optimized multi-call binary with extended features for individual applets.
 
