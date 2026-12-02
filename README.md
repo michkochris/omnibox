@@ -1,27 +1,33 @@
-# Omnibox / Upper Echelon (`/INIT`)
-
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Architecture](https://img.shields.io/badge/Architecture-3--Layer-orange.svg)]()
 [![Compiler](https://img.shields.io/badge/Compiler-Clang%2FLLVM-purple.svg)]()
 [![AI Architect](https://img.shields.io/badge/AI%20Architect-Gemini%20💎-2b3137.svg)]()
 
-> **The "Nitrous Oxide (NOS)" Engine for Linux Userspace.**  
-> *A 100% clean-room, GPLv3 unified multi-call binary, root PID 1 init system (`/INIT`), and high-performance shared systems library (`libomnibox.so`).*
+# <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
+
+> 🪐 **Echelon /INIT upper echelon init**
+
+> [!CAUTION]
+> `BUILD STATE:` `IN_PROGRESS` // `SLOW STABLE`  
+> `STATUS:` `[█░░░░░░░░░░░░░░░] 05%` ── `API: SLOW STABLE`
+> ```text
+> [!] Long-term architectural design choices to make.
+> ```
+> Long-haul, deliberate build. Expect deep structural additions until `v1.0` breaks...
+
+🧊 **Omnibox** is truly a high octane, high performance pure c89 low level core and extended c++ FFI clang highly optimized multi-call binary with extended features for individual applets.
+
+Unlike legacy multi-call binaries—in particular `busybox`—Omnibox actively abandons the outdated standard of crippling applet capabilities just to save a few kilobytes. We absolutely **do not care about binary size**. Our uncompromising, singular focus is on **high performance and extended features**, delivering a deeply optimized, unconstrained toolkit that never bottlenecks your userland.
 
 ---
 
-## 💎🛡️ The Platinum Shield (GPLv3)
+🛡️ *GPLv3 is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.*
 
-> **GPLv3 is the platinum shield of open source software and freedom.**  
-> *Turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.*
+💎 Designed and architected with **Gemini** as the primary AI coding agent, Omnibox introduces a pristine 3-layer architecture, human-understandable sci-fi outer space module naming, and a Clang-only Link-Time Optimization (LTO) pipeline with zero nested directory bloat.
 
 ---
 
-## 🚀 Executive Overview
-
-**Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (such as BusyBox) through rigorous scientific engineering and uncompromising compiler synergy. 
-
-Designed and architected with **Gemini 💎** as the primary AI coding agent, Omnibox introduces a pristine 3-layer architecture, human-understandable sci-fi outer space module naming, and a Clang-only Link-Time Optimization (LTO) pipeline with zero nested directory bloat.
+🔥 **Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (such as BusyBox) through rigorous scientific engineering and uncompromising compiler synergy.
 
 ---
 
@@ -31,9 +37,9 @@ All implementation files sit **completely flat** inside the root `omnibox/` dire
 
 | Layer | Language | Modules | Core Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Layer 1: Metal & Kernel Floor** | **Pure C89** | `omni_core.c`<br>`omni_solaris.c`<br>`omni_orbit.c`<br>`omni_vanguard.c`<br>`omni_vector.c`<br>`omni_matrix.c`<br>`omni_*_matter.c` | **PID 1 & Syscalls:** Direct Linux syscall wrappers, Upper Echelon PID 1 root initialization (`omni_solaris.c`), signal reaping (`SIGCHLD`), mounts (`omni_orbit.c`), module loading (`omni_vanguard.c`), signaling (`omni_vector.c`), and core file primitives (`omni_matrix.c`). Zero heap allocation (`malloc`-free) in PID 1. |
-| **Layer 2: FFI & Master Header** | **C89 / C++** | `omni_bridge.h`<br>`omnibox.h` | **Interoperability:** Flat `extern "C"` ABI bridge connecting the C89 dispatcher to C++ subsystems, plus the single master header (`omnibox.h`) for `libomnibox.so` consumers. |
-| **Layer 3: Heavy Lifters** | **Pure C++20** | `omni_nebula.cc`<br>`omni_pulsar.cc`<br>`omni_quasar.cc`<br>`omni_horizon.cc`<br>`omni_ion.cc`<br>`omni_titan.cc`<br>`omni_index.cc` | **Complex State & Logic:** POSIX shell (`omniash`), multi-threaded archive streaming (`tar`), SIMD text pattern matching (`grep`), text editor (`vi`), network stack (`ping`/`httpd`/`wget`), hybrid binary autocomplete Patricia Trie, and daemon supervisor. |
+| **Layer 1: Metal & Kernel Floor** | **Pure C89** | `omni_core.c`<br>`omni_solaris.c`<br>`omni_orbit.c`<br>`omni_vanguard.c`<br>`omni_vector.c`<br>`omni_matrix.c`<br>`omni_*matter.c` | **PID 1 & Syscalls:** Direct Linux syscall wrappers, Upper Echelon PID 1 root initialization (`omni_solaris.c`), signal reaping (`SIGCHLD`), mounts (`omni_orbit.c`), module loading (`omni_vanguard.c`), signaling (`omni_vector.c`), and core file primitives (`omni_matrix.c`). Zero heap allocation (`malloc`-free) in PID 1. The `omni_*matter.c` modules provide base atomic capabilities. |
+| **Layer 2: Core Subsystems & FFI** | **C89 / C++** | `omni_pack.c`<br>`omni_storage.c`<br>`omni_psychic.c`<br>`omni_defensive.c`<br>`omni_completion.c`<br>`omni_bridge.h`<br>`omnibox.h` | **State & Interoperability:** Core C89 subsystems handling storage, predictive path logic (`psychic`), path jailing (`defensive`), CLI autocompletion, and package payloads (`pack`), alongside the flat `extern "C"` ABI bridge connecting the C89 dispatcher to C++ subsystems, and the master header (`omnibox.h`). |
+| **Layer 3: Heavy Lifters** | **Pure C++20** | `omni_nebula.cc`<br>`omni_pulsar.cc`<br>`omni_quasar.cc`<br>`omni_horizon.cc`<br>`omni_ion.cc`<br>`omni_titan.cc`<br>`omni_index.cc`<br>`omni_tui.cc` | **Complex Logic:** POSIX shell (`omniash`), multi-threaded archive streaming (`tar`), SIMD text pattern matching (`grep`), text editor (`vi`), network stack (`ping`/`httpd`/`wget`), hybrid binary autocomplete Patricia Trie, daemon supervisor (`titan`), and Terminal UI (`tui`). |
 
 ---
 
