@@ -109,7 +109,7 @@ int main() {
 
 ## Philosophy & Contact
 
-*Built with ❤️ for the GNU/Linux community. **omnibox** treats Linux utilities as building blocks rather than strict impossible things to build again. There is no reason why you can't and should when it comes to license, GPLv3 offers freedom from greedy patent people and hardware lock-down hooligans...*
+*Built with ❤️ for the GNU/Linux community. **omnibox** treats Linux utilities as building blocks rather than strict impossible things to build again. There is no reason why you can't and should when it comes to license, GPLv3 offers a chance to do things better, freedom from greedy patent people, hardware lock-down hooligans and other shenanigans...*
 
 *Developed from years of experience with Custom Cross Linux From Scratch (CLFS), using my knowledge and intellect as an old school GNU Linux enthusiast and as a programmer.* 🧙 [michkochris@gmail.com](mailto:michkochris@gmail.com)
 
