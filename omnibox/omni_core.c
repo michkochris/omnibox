@@ -169,13 +169,12 @@ OMNI_API int omni_dispatch_call(const char *applet_name, int argc, char **argv) 
         return omni_nullmatter_dispatch(NULL, applet_name, argc, argv);
     }
 
-    fprintf(stderr, "omnibox: applet not found: '%s'\n", applet_name);
-    fprintf(stderr, "Try 'omnibox --help' or check available applets.\n");
-    return 127;
+    return -1;
 }
 
 int main(int argc, char **argv) {
     const char *progname;
+    int rc;
 
     if (argc < 1) {
         return 1;
@@ -189,5 +188,11 @@ int main(int argc, char **argv) {
     }
 
     /* Multi-call binary dispatch */
-    return omni_dispatch_call(progname, argc, argv);
+    rc = omni_dispatch_call(progname, argc, argv);
+    if (rc == -1) {
+        fprintf(stderr, "omnibox: applet not found: '%s'\n", progname);
+        fprintf(stderr, "Try 'omnibox --help' or check available applets.\n");
+        return 127;
+    }
+    return rc;
 }
