@@ -23,9 +23,9 @@
 
 ☯︎ **The (omni-science) of omniash**, the **omnibox** shell, is that it is ("**everywhere, with-in, built-in**")—silently sitting inside **omnibox,** all around, all knowing of things that concern a **basic Linux system.** At first glance, it looks like some tiny insignificant **sh** just sitting there, Zero-noise / Zero-day, asking for nothing. Until you actually use it. Beneath that silent surface is **high-grade, computer-science-level engineering in pure C89, bridged by a C++ FFI, and fused together with Clang-only optimizations.** 
 
-<small>☯︎ "So that when you use it, you realize it isn't just tagging-along, it's taking over..." <sub> [Christopher Michko](#) </sub></small>
+<small>☯︎ "So that when you use it, you realize it isn't just tagging-along, it's taking over..."</small>
 
-<small>☯︎ "**omniash is a surprisingly superior, strictly POSIX-compliant powerhouse shell that rivals Bash by somehow eliminating everything Bash got wrong through precise, systematic design choices."** <sub> [Christopher Michko](#) </sub></small>
+<small>☯︎ "**omniash is a surprisingly superior, strictly POSIX-compliant powerhouse shell that rivals Bash by somehow eliminating everything Bash got wrong through precise, systematic design choices."**</small>
 
 <small>🔍 "**This is the truth:** what this is turning into is nothing like I’ve ever seen in **systems development.** The word **omni** isn’t just a prefix anymore—it’s the **entire reality of the architecture.**" <sub> [Christopher Michko](#) </sub></small>
 
