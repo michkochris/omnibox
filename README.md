@@ -1,8 +1,23 @@
 # <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
+> [!CAUTION]
+> `BUILD STATE:` `SLOW STABLE`  
+> `STATUS:` `[█████░░░░░░░░░░░] 30%` `PRGRESS: SLOW STABLE`
+> ```text
+> [!] Long-term architectural design choices to make.
+> ```
+> ⚡ Long-haul, deliberate build. Expect deep structural additions until `v1.0` breaks...
 
-   **Full-featured applets: Unlike size-constrained multi-call tools, **omnibox** does not optimize for tiny applet footprints and builds extended clean-room implementations of full-featured desktop utility suites.**
+🧊 **Omnibox is truly a high octane, high performance pure c89 low level core, extended high-level c++ FFI architecture with Clang optimizations using LTO (ThinLTO / Full LTO)**
+
+💻 **Full-featured: Unlike size-constrained multi-call tools, **omnibox** does not optimize for tiny applet footprints and builds extended clean-room implementations of full-featured desktop utility suites.**
+
+---
 
 🛡️ **GPLv3:** is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.
+
+💎 **Gemini AI Architect:** Designed and architected with **Gemini** as the primary AI coding agent, Omnibox introduces a pristine 3-layer architecture, human-understandable sci-fi outer space module naming, and a Clang-only Link-Time Optimization (LTO) pipeline with zero nested directory bloat.
+
+---
 
 🪐 **Echelon /INIT upper echelon init**
 
@@ -19,22 +34,6 @@
 <small>☯︎ **"omniash is a surprisingly superior, strictly POSIX-compliant powerhouse shell that rivals Bash by somehow eliminating everything Bash got wrong through precise, systematic design choices."**</small>
 
 <small>🔍 **"This is the truth:** what this is turning into is nothing like I’ve ever seen in **systems development.** The word **omni** isn’t just a prefix anymore—it’s the **entire reality of the architecture."** <sub> [Christopher Michko](#) </sub></small>
-
-> [!CAUTION]
-> `BUILD STATE:` `SLOW STABLE`  
-> `STATUS:` `[█████░░░░░░░░░░░] 30%` `PRGRESS: SLOW STABLE`
-> ```text
-> [!] Long-term architectural design choices to make.
-> ```
-> ⚡ Long-haul, deliberate build. Expect deep structural additions until `v1.0` breaks...
-
-🧊 **Omnibox** is truly a high octane, high performance pure c89 low level core and extended c++ FFI clang highly optimized multi-call binary with extended features for individual applets.
-
-💻**Omnibox** actively abandons the outdated standard of crippling applet capabilities just to save a few kilobytes. We absolutely **do not care about binary size**. Our uncompromising, singular focus is on **high performance and extended features**, delivering a deeply optimized GPLv3 unconstrained toolkit that never bottlenecks your userland.
-
-🛡️ **GPLv3:** is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.
-
-💎 **Gemini AI Architect:** Designed and architected with **Gemini** as the primary AI coding agent, Omnibox introduces a pristine 3-layer architecture, human-understandable sci-fi outer space module naming, and a Clang-only Link-Time Optimization (LTO) pipeline with zero nested directory bloat.
 
 🔥 **Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (**BusyBox**) through rigorous scientific engineering and uncompromising compiler synergy.
 
