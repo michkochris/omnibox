@@ -1,8 +1,6 @@
 # <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
 🪐 **Echelon /INIT upper echelon init**
 
-💎 **Gemini AI Architect**
-
 > [!CAUTION]
 > `BUILD STATE:` `IN_PROGRESS` // `SLOW STABLE`  
 > `STATUS:` `[█████░░░░░░░░░░░] 30%` ── `API: SLOW STABLE`
@@ -15,17 +13,11 @@
 
 Unlike legacy multi-call binaries—in particular `busybox`—Omnibox actively abandons the outdated standard of crippling applet capabilities just to save a few kilobytes. We absolutely **do not care about binary size**. Our uncompromising, singular focus is on **high performance and extended features**, delivering a deeply optimized, unconstrained toolkit that never bottlenecks your userland.
 
----
+🛡️ **GPLv3:** is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.
 
-🛡️ *GPLv3 is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.*
-
-💎 Designed and architected with **Gemini** as the primary AI coding agent, Omnibox introduces a pristine 3-layer architecture, human-understandable sci-fi outer space module naming, and a Clang-only Link-Time Optimization (LTO) pipeline with zero nested directory bloat.
-
----
+💎 **Gemini AI Architect:** Designed and architected with **Gemini** as the primary AI coding agent, Omnibox introduces a pristine 3-layer architecture, human-understandable sci-fi outer space module naming, and a Clang-only Link-Time Optimization (LTO) pipeline with zero nested directory bloat.
 
 🔥 **Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (such as BusyBox) through rigorous scientific engineering and uncompromising compiler synergy.
-
----
 
 ## 🏛️ The 3-Layer Architectural Stack
 
