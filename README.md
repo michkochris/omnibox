@@ -2,8 +2,8 @@
 🪐 **Echelon /INIT upper echelon init**
 
 > [!CAUTION]
-> `BUILD STATE:` `IN_PROGRESS` // `SLOW STABLE`  
-> `STATUS:` `[█████░░░░░░░░░░░] 30%` ── `API: SLOW STABLE`
+> `BUILD STATE:` `SLOW STABLE`  
+> `STATUS:` `[█████░░░░░░░░░░░] 30%` `PRGRESS: SLOW STABLE`
 > ```text
 > [!] Long-term architectural design choices to make.
 > ```
@@ -11,13 +11,15 @@
 
 🧊 **Omnibox** is truly a high octane, high performance pure c89 low level core and extended c++ FFI clang highly optimized multi-call binary with extended features for individual applets.
 
-Unlike legacy multi-call binaries—in particular `busybox`—Omnibox actively abandons the outdated standard of crippling applet capabilities just to save a few kilobytes. We absolutely **do not care about binary size**. Our uncompromising, singular focus is on **high performance and extended features**, delivering a deeply optimized, unconstrained toolkit that never bottlenecks your userland.
+ Omnibox actively abandons the outdated standard of crippling applet capabilities just to save a few kilobytes. We absolutely **do not care about binary size**. Our uncompromising, singular focus is on **high performance and extended features**, delivering a deeply optimized, unconstrained toolkit that never bottlenecks your userland.
 
 🛡️ **GPLv3:** is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.
 
 💎 **Gemini AI Architect:** Designed and architected with **Gemini** as the primary AI coding agent, Omnibox introduces a pristine 3-layer architecture, human-understandable sci-fi outer space module naming, and a Clang-only Link-Time Optimization (LTO) pipeline with zero nested directory bloat.
 
-🔥 **Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (such as BusyBox) through rigorous scientific engineering and uncompromising compiler synergy.
+🔥 **Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (such as **BusyBox**) through rigorous scientific engineering and uncompromising compiler synergy.
+
+💩 **Unlike Busybox:** which remains trapped in a decades-old obsession with shaving off kilobytes at the expense of crippling every utility it touches, handing users stripped-down, feature-starved applets that break the moment you expect real Linux behavior, a rigid shell that chokes on modern scripts, and an archaic init system still clinging to brittle, sequential relics—all locked behind an outdated GPLv2-only license that leaves the door wide open for corporate Tivoization and locked-down hardware. Worse than the stagnant code itself is the dead-end culture maintaining it: a closed-off, unresponsive clique of sad, lonely developers who couldn't even muster the basic decency to reply to an email or acknowledge genuine GPLv2 community work like busybox_apt and busybox_pacman.
 
 ## 🏛️ The 3-Layer Architectural Stack
 
