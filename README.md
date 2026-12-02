@@ -7,6 +7,8 @@
 > ```
 > ⚡ Long-haul, deliberate build. Expect deep structural additions until `v1.0` breaks...
 
+---
+
 🧊 **Omnibox is truly a high octane, high performance pure c89 low level core, extended high-level c++ FFI architecture with Clang optimizations using LTO (ThinLTO / Full LTO)**
 
 💻 **Full-featured: Unlike size-constrained multi-call tools, **omnibox** does not optimize for tiny applet footprints and builds extended clean-room implementations of full-featured desktop utility suites.**
