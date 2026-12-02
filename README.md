@@ -1,5 +1,6 @@
 # <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
 🪐 **Echelon /INIT upper echelon init**
+
 💎 **Gemini AI Architect**
 
 > [!CAUTION]
