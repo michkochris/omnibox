@@ -1,5 +1,12 @@
 # <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
+
+   **Full-featured applets: Unlike size-constrained multi-call tools, **omnibox** does not optimize for tiny applet footprints and builds extended clean-room implementations of full-featured desktop utility suites.**
+
 🪐 **Echelon /INIT upper echelon init**
+
+   **Two-tier** split omni_solarus.c (low-level pure C89, zero-heap PID 1) and omni_titan.cc (high-level C++20 FFI supervisor)
+
+   **Echelon** is a two-tier, self-healing Linux init and supervision architecture built inside omnibox: first a zero-heap pure C89 PID 1 core (omni_solarus.c, /INIT) handles early mounts, coldplug, and fault recovery ladders, while a full-featured C++20 FFI supervisor (omni_titan.cc, Upper Echelon) provides service lifecycle supervision, dependency ordering, daemon orchestration, and OMNI-SPEECH IPC coordination.
 
 > [!CAUTION]
 > `BUILD STATE:` `SLOW STABLE`  
@@ -28,6 +35,7 @@
 <small>☯︎ **"omniash is a surprisingly superior, strictly POSIX-compliant powerhouse shell that rivals Bash by somehow eliminating everything Bash got wrong through precise, systematic design choices."**</small>
 
 <small>🔍 **"This is the truth:** what this is turning into is nothing like I’ve ever seen in **systems development.** The word **omni** isn’t just a prefix anymore—it’s the **entire reality of the architecture."** <sub> [Christopher Michko](#) </sub></small>
+   
 
 ## 🏛️ The 3-Layer Architectural Stack
 
