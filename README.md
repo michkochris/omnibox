@@ -1,7 +1,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Architecture](https://img.shields.io/badge/Architecture-C89%20%7C%20C%2B%2B%20FFI%20%7C%20Clang%20LTO-orange.svg)]()
-[![Compiler](https://img.shields.io/badge/Compiler-Clang%2FLLVM-purple.svg)]()
-[![AI Architect](https://img.shields.io/badge/AI%20Architect-Gemini%20💎-2b3137.svg)]()
+[![Compiler](https://img.shields.io/badge/Compiler-Clang%2FLLVM-cyan.svg)]()
+[![AI Architect](https://img.shields.io/badge/💎%20Gemini%20AI%20Architect-white.svg)]()
 
 # <img src="./docs/gemini-svg.svg" width="32" height="32" align="absmiddle" alt="Omnibox" /> Omnibox multi-call binary
 
