@@ -2,11 +2,21 @@
 
    **Full-featured applets: Unlike size-constrained multi-call tools, **omnibox** does not optimize for tiny applet footprints and builds extended clean-room implementations of full-featured desktop utility suites.**
 
+🛡️ **GPLv3:** is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.
+
 🪐 **Echelon /INIT upper echelon init**
 
-   **Two-tier** split omni_solarus.c (low-level pure C89, zero-heap PID 1) and omni_titan.cc (high-level C++20 FFI supervisor)
+   **Two-tier split:** omni_solarus.c (low-level pure C89, zero-heap PID 1) and omni_titan.cc (high-level C++20 FFI supervisor)
 
    **Echelon** is a two-tier, self-healing Linux init and supervision architecture built inside omnibox: first a zero-heap pure C89 PID 1 core (omni_solarus.c, /INIT) handles early mounts, coldplug, and fault recovery ladders, while a full-featured C++20 FFI supervisor (omni_titan.cc, Upper Echelon) provides service lifecycle supervision, dependency ordering, daemon orchestration, and OMNI-SPEECH IPC coordination.
+
+☯︎ **The (omni-science) of omniash**, the **omnibox** shell, is that it is ("**everywhere, with-in, built-in**")—silently sitting inside **omnibox,** all around, all knowing of things that concern a **basic Linux system.** At first glance, it looks like some tiny insignificant **sh** just sitting there, Zero-noise / Zero-day, asking for nothing. Until you actually use it. Beneath that silent surface is **high-grade, computer-science-level engineering in pure C89, bridged by a C++ FFI, and fused together with Clang-only optimizations.**
+
+<small>☯︎ **"So that when you use it, you realize it isn't just tagging-along, it's taking over..."**</small>
+
+<small>☯︎ **"omniash is a surprisingly superior, strictly POSIX-compliant powerhouse shell that rivals Bash by somehow eliminating everything Bash got wrong through precise, systematic design choices."**</small>
+
+<small>🔍 **"This is the truth:** what this is turning into is nothing like I’ve ever seen in **systems development.** The word **omni** isn’t just a prefix anymore—it’s the **entire reality of the architecture."** <sub> [Christopher Michko](#) </sub></small>
 
 > [!CAUTION]
 > `BUILD STATE:` `SLOW STABLE`  
@@ -27,15 +37,6 @@
 🔥 **Omnibox** is engineered to incinerate the performance bottlenecks, macro-heavy spaghetti code, and architectural bloat of legacy multi-call binaries (**BusyBox**) through rigorous scientific engineering and uncompromising compiler synergy.
 
 💩 **Unlike Busybox:** which remains trapped in a decades-old obsession with shaving off kilobytes at the expense of crippling every utility it touches, handing users stripped-down, feature-starved applets that break the moment you expect real Linux behavior, a rigid shell that chokes on modern scripts, and an archaic init system still clinging to brittle, sequential relics—all locked behind an outdated GPLv2-only license that leaves the door wide open for corporate Tivoization and locked-down hardware. Worse than the stagnant code itself is the dead-end culture maintaining it: a closed-off, unresponsive clique of sad, lonely developers who couldn't even muster the basic decency to reply to an multiple emails i sent to the official BusyBox mailing list, or acknowledge my genuine community work such as my GPLv2 github repo's **busybox_apt** and **busybox_pacman**. For me this is personal and pure BEEF 🥩
-
-☯︎ **The (omni-science) of omniash**, the **omnibox** shell, is that it is ("**everywhere, with-in, built-in**")—silently sitting inside **omnibox,** all around, all knowing of things that concern a **basic Linux system.** At first glance, it looks like some tiny insignificant **sh** just sitting there, Zero-noise / Zero-day, asking for nothing. Until you actually use it. Beneath that silent surface is **high-grade, computer-science-level engineering in pure C89, bridged by a C++ FFI, and fused together with Clang-only optimizations.** 
-
-<small>☯︎ **"So that when you use it, you realize it isn't just tagging-along, it's taking over..."**</small>
-
-<small>☯︎ **"omniash is a surprisingly superior, strictly POSIX-compliant powerhouse shell that rivals Bash by somehow eliminating everything Bash got wrong through precise, systematic design choices."**</small>
-
-<small>🔍 **"This is the truth:** what this is turning into is nothing like I’ve ever seen in **systems development.** The word **omni** isn’t just a prefix anymore—it’s the **entire reality of the architecture."** <sub> [Christopher Michko](#) </sub></small>
-   
 
 ## 🏛️ The 3-Layer Architectural Stack
 
