@@ -77,15 +77,22 @@ C_SOURCES   = omni_core.c omni_solaris.c omni_orbit.c omni_vanguard.c omni_vecto
               omni_oddmatter.c omni_submatter.c omni_exomatter.c omni_digest.c \
               omni_redmatter.c omni_protomatter.c omni_graymatter.c omni_nullmatter.c \
               omni_psychic.c omni_antimatter.c omni_defensive.c omni_util.c \
-              omni_config.c omni_host.c omni_storage.c omni_hash.c omni_pack.c omni_completion.c
+              omni_config.c omni_host.c omni_storage.c omni_hash.c omni_pack.c \
+              omni_completion.c omni_ipc.c omni_broker.c omni_spawn.c omni_event_loop.c
 
-CXX_SOURCES = omni_nebula.cc omni_pulsar.cc omni_quasar.cc omni_horizon.cc omni_ion.cc omni_titan.cc omni_index.cc omni_tui.cc
+CXX_SOURCES = omni_nebula.cc omni_pulsar.cc omni_quasar.cc omni_horizon.cc \
+              omni_ion.cc omni_titan.cc omni_index.cc omni_tui.cc
 
 C_OBJS      = $(C_SOURCES:.c=.o)
 CXX_OBJS    = $(CXX_SOURCES:.cc=.o)
 
 SO_C_OBJS   = $(C_SOURCES:.c=.so.o)
 SO_CXX_OBJS = $(CXX_SOURCES:.cc=.so.o)
+
+APPLETS     = init omnid mount umount insmod rmmod modprobe kill nice \
+              cat cp mv rm mkdir touch ls dd sanitize ln chmod chown readlink \
+              md5sum sha256sum tar ar gzip gunzip zcat xz unxz xzcat zstd unzstd zstdcat \
+              sh omniash grep egrep fgrep sed vi less more ping wget httpd service tui tictactoe
 
 TARGET_BIN  = omnibox
 TARGET_SO   = libomnibox.so
@@ -117,8 +124,8 @@ applets-links: $(BIN_DIR)/$(TARGET_BIN) $(LIB_DIR)/$(TARGET_SO)
 	@mkdir -p $(BIN_DIR)
 	@printf "$(C_YELLOW)==> Generating standalone applet symlinks inside $(BIN_DIR)/...$(C_RESET)\n"
 	@cd $(BIN_DIR) && \
-	 rm -f init mount umount insmod rmmod modprobe kill nice cat cp mv rm mkdir touch ls dd sanitize ln chmod chown readlink md5sum sha256sum tar ar gzip gunzip zcat xz unxz xzcat zstd unzstd zstdcat sh omniash grep egrep fgrep sed vi less more ping wget httpd service tui tictactoe && \
-	 for applet in init mount umount insmod rmmod modprobe kill nice cat cp mv rm mkdir touch ls dd sanitize ln chmod chown readlink md5sum sha256sum tar ar gzip gunzip zcat xz unxz xzcat zstd unzstd zstdcat sh omniash grep egrep fgrep sed vi less more ping wget httpd service tui tictactoe; do \
+	 rm -f $(APPLETS) && \
+	 for applet in $(APPLETS); do \
 		ln -sf omnibox $$applet; \
 	 done
 	@printf "$(C_GREEN)==> Standalone applet symlinks created successfully in $(BIN_DIR)/.$(C_RESET)\n"
@@ -128,7 +135,7 @@ applets: applets-links
 standalone-execs: .compile.stamp applets-links
 	@mkdir -p $(STANDALONE_DIR)
 	@printf "$(C_CYAN)$(C_BOLD)==> Compiling individual standalone applet executables into $(STANDALONE_DIR)/...$(C_RESET)\n"
-	@for applet in init mount umount insmod rmmod modprobe kill nice cat cp mv rm mkdir touch ls dd sanitize ln chmod chown readlink md5sum sha256sum tar ar gzip gunzip zcat xz unxz xzcat zstd unzstd zstdcat sh omniash grep egrep fgrep sed vi less more ping wget httpd service tui tictactoe; do \
+	@for applet in $(APPLETS); do \
 		printf "$(C_BLUE)  BUILD  standalone binary -> $$applet$(C_RESET)\n"; \
 		$(CXX) $(CXXFLAGS) $(LDFLAGS) $(C_OBJS) $(CXX_OBJS) -o $(STANDALONE_DIR)/$$applet; \
 	done

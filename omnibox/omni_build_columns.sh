@@ -40,6 +40,8 @@ left_sources=(
     "omni_digest.c:0"
     "omni_redmatter.c:0"
     "omni_protomatter.c:0"
+    "omni_ipc.c:0"
+    "omni_event_loop.c:0"
 )
 
 right_sources=(
@@ -63,14 +65,20 @@ right_sources=(
     "omni_index.cc:1"
     "omni_tui.cc:1"
     "omni_completion.c:0"
+    "omni_broker.c:0"
+    "omni_spawn.c:0"
 )
 
 # Print two-column symmetrical build dashboard
 printf "${C_CYAN}${C_BOLD}==> [Sci-Fi Sovereign] Perfectly Symmetrical Two-Column Build Dashboard${C_RESET}\n"
-printf "${C_BLUE}${C_BOLD}  [COLUMN A (20 modules)]                  ${C_PURPLE}${C_BOLD}[COLUMN B (19 modules)]${C_RESET}\n"
+printf "${C_BLUE}${C_BOLD}  [COLUMN A (${#left_sources[@]} modules)]                  ${C_PURPLE}${C_BOLD}[COLUMN B (${#right_sources[@]} modules)]${C_RESET}\n"
 printf "${C_CYAN}---------------------------------------------------------------------------${C_RESET}\n"
 
-max_len=20
+max_len=${#left_sources[@]}
+if [ ${#right_sources[@]} -gt "$max_len" ]; then
+    max_len=${#right_sources[@]}
+fi
+
 for ((i=0; i<max_len; i++)); do
     l_entry="${left_sources[i]:-}"
     r_entry="${right_sources[i]:-}"
@@ -135,13 +143,24 @@ compile_module() {
 }
 
 all_entries=("${left_sources[@]}" "${right_sources[@]}")
+pids=()
 
 for entry in "${all_entries[@]}"; do
     src="${entry%:*}"
     is_cxx="${entry#*:}"
     compile_module "$src" "$is_cxx" &
+    pids+=($!)
 done
 
-wait
+fail=0
+for pid in "${pids[@]}"; do
+    if ! wait "$pid"; then
+        fail=1
+    fi
+done
+
+if [ "$fail" -ne 0 ]; then
+    exit 1
+fi
 
 printf "${C_GREEN}${C_BOLD}==> Perfectly symmetrical two-column parallel compilation completed successfully!${C_RESET}\n"

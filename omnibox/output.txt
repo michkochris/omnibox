@@ -24,6 +24,14 @@ CC   omni_exomatter.c                  CXX  omni_titan.cc
 CC   omni_digest.c                     CXX  omni_index.cc
 CC   omni_redmatter.c                  CXX  omni_tui.cc
 CC   omni_protomatter.c                CC   omni_completion.c
+omni_solaris.c:967:62: warning: unused parameter 'sm' [-Wunused-parameter]
+  967 | static int handle_super_fallback_ladder(struct solaris_hfsm *sm, enum hfsm_event ev, int arg) {
+      |                                                              ^
+1 warning generated.
+omni_solaris.c:967:62: warning: unused parameter 'sm' [-Wunused-parameter]
+  967 | static int handle_super_fallback_ladder(struct solaris_hfsm *sm, enum hfsm_event ev, int arg) {
+      |                                                              ^
+1 warning generated.
 ==> Perfectly symmetrical two-column parallel compilation completed successfully!
 ==> Linking master multi-call binary (omnibox)...
 ==> Linking shared systems library (libomnibox.so)...

@@ -1,13 +1,13 @@
 /*******************************************************************************
  * Omnibox / Upper Echelon (Titan)
- * Tier 2: Parallel DAG Service Supervisor & Control CLI (Pure C++20)
+ * Tier 2: Parallel DAG Service Supervisor HFSM & Control CLI (Pure C++20)
  *
  * - Filename:    omni_titan.cc
  * - Layer Tier:  Tier 2 (High-Level Heavy Lifters)
  * - Language:    C++20 (-fno-exceptions -fno-rtti, zero <iostream>)
- * - Description: Parses *.svc files in /etc/echelon/services/, resolves parallel DAG,
- *                supervises processes via epoll + pidfd + readiness pipes,
- *                and serves CLI requests over /run/echelon/titan.sock.
+ * - Description: Explicit HFSM (SuperState::Active / SuperState::Stopping)
+ *                driving parallel *.svc DAG supervision over epoll + pidfd +
+ *                readiness pipes, 16-byte CRC32 heartbeats, and CLI socket.
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GPLv3.
@@ -26,6 +26,7 @@
 #include <sys/epoll.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
+#include <sys/timerfd.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -34,13 +35,31 @@
 
 namespace {
 
-constexpr const char *kServiceDir = "/etc/echelon/services";
-constexpr const char *kSocketPath = "/run/echelon/titan.sock";
-constexpr int         kMaxEvents  = 64;
+constexpr const char *kServiceDir     = "/etc/echelon/services";
+constexpr const char *kSocketPath     = "/run/echelon/titan.sock";
+constexpr int         kMaxEvents      = 64;
+constexpr uint32_t    kHeartbeatMagic = 0x45434842u; /* "ECHB" */
+
+struct EchelonHeartbeat {
+    uint32_t magic;
+    uint32_t seq;
+    uint32_t flags; /* bit 0 = READY, bit 1 = RECOVERING, bit 2 = DEGRADED, upper 16 = active */
+    uint32_t crc32;
+};
+
+static_assert(sizeof(EchelonHeartbeat) == 16, "EchelonHeartbeat must be 16 bytes");
 
 enum class ServiceType  : uint8_t { Oneshot = 0, Longrun = 1 };
 enum class ServiceState : uint8_t { Stopped = 0, Starting = 1, Ready = 2, Failed = 3 };
 enum class ControlOp    : uint8_t { List = 1, Start = 2, Stop = 3, Status = 4 };
+
+/* Titan HFSM States & Events */
+enum class SuperState : uint8_t { None = 0, Active = 1, Stopping = 2 };
+enum class SubState   : uint8_t { None = 0, Booting = 1, Running = 2, Recovering = 3, Degraded = 4, Draining = 5 };
+enum class TitanEvent : uint8_t {
+    Enter = 0, Exit = 1, HeartbeatTick = 2, ControlClient = 3,
+    ServiceReady = 4, ServiceExited = 5, ShutdownReq = 6
+};
 
 struct TitanRequest {
     ControlOp op;
@@ -51,23 +70,23 @@ struct ServiceNode {
     std::string              name;
     std::string              exec_line;
     std::vector<std::string> raw_after;
-    ServiceType              type       = ServiceType::Longrun;
-    ServiceState             state      = ServiceState::Stopped;
-    int                      ready_fd_num = -1; /* Child FD number for readiness */
+    ServiceType              type         = ServiceType::Longrun;
+    ServiceState             state        = ServiceState::Stopped;
+    int                      ready_fd_num = -1;
 
     uint32_t                 unmet_deps = 0;
     std::vector<uint32_t>    dependents;
 
     pid_t                    pid        = -1;
     int                      pidfd      = -1;
-    int                      ready_pipe = -1;   /* Parent read-end */
+    int                      ready_pipe = -1;
 };
 
-enum class FdKind : uint8_t { ControlSock = 0, PidFd = 1, ReadyPipe = 2 };
-
-struct EpollTag {
-    FdKind   kind;
-    uint32_t index;
+enum class FdKind : uint8_t {
+    ControlSock    = 0,
+    PidFd          = 1,
+    ReadyPipe      = 2,
+    HeartbeatTimer = 3
 };
 
 static volatile sig_atomic_t g_daemon_stop = 0;
@@ -78,6 +97,17 @@ void daemon_sigterm(int) {
 
 int pidfd_open_sys(pid_t pid, unsigned int flags) {
     return static_cast<int>(syscall(SYS_pidfd_open, pid, flags));
+}
+
+uint32_t crc32_compute(const uint8_t *data, size_t len) {
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < len; ++i) {
+        crc ^= static_cast<uint32_t>(data[i]);
+        for (int b = 0; b < 8; ++b) {
+            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+        }
+    }
+    return ~crc;
 }
 
 int parse_positive_int(std::string_view sv) {
@@ -112,28 +142,33 @@ const char *state_str(ServiceState s) {
 
 class TitanSupervisor {
 public:
-    bool init() {
+    bool init(int ipc_fd, int recover_mode) {
+        ipc_fd_       = ipc_fd;
+        recover_mode_ = (recover_mode != 0);
+
         epoll_fd_ = epoll_create1(EPOLL_CLOEXEC);
         if (epoll_fd_ < 0) return false;
 
         if (!setup_control_socket()) return false;
+        if (ipc_fd_ >= 0 && !setup_heartbeat_timer()) return false;
+
         load_services();
         build_dag();
-        return true;
-    }
 
-    void boot_initial_wave() {
-        for (uint32_t i = 0; i < nodes_.size(); ++i) {
-            if (nodes_[i].unmet_deps == 0 && nodes_[i].state == ServiceState::Stopped) {
-                launch_service(i);
-            }
-        }
+        transition(SuperState::Active,
+                   recover_mode_ ? SubState::Recovering : SubState::Booting);
+        return true;
     }
 
     void run_loop() {
         std::array<epoll_event, kMaxEvents> events{};
 
-        while (!g_daemon_stop) {
+        while (super_ != SuperState::Stopping) {
+            if (g_daemon_stop) {
+                dispatch(TitanEvent::ShutdownReq, 0);
+                break;
+            }
+
             int n = epoll_wait(epoll_fd_, events.data(), kMaxEvents, -1);
             if (n < 0) {
                 if (errno == EINTR) continue;
@@ -146,23 +181,164 @@ public:
                 auto index = static_cast<uint32_t>(raw & 0xFFFFFFFFu);
 
                 if (kind == FdKind::ControlSock) {
-                    handle_control_client();
+                    dispatch(TitanEvent::ControlClient, 0);
                 } else if (kind == FdKind::ReadyPipe) {
-                    handle_readiness(index);
+                    dispatch(TitanEvent::ServiceReady, index);
                 } else if (kind == FdKind::PidFd) {
-                    handle_process_exit(index);
+                    dispatch(TitanEvent::ServiceExited, index);
+                } else if (kind == FdKind::HeartbeatTimer) {
+                    uint64_t expirations = 0;
+                    ssize_t r = read(timer_fd_, &expirations, sizeof(expirations));
+                    (void)r;
+                    dispatch(TitanEvent::HeartbeatTick, 0);
                 }
             }
         }
-
-        shutdown_all();
     }
 
 private:
-    int epoll_fd_ = -1;
-    int sock_fd_  = -1;
+    SuperState super_        = SuperState::None;
+    SubState   sub_          = SubState::None;
+    int        epoll_fd_     = -1;
+    int        sock_fd_      = -1;
+    int        ipc_fd_       = -1;
+    int        timer_fd_     = -1;
+    bool       recover_mode_ = false;
+    uint32_t   hb_seq_       = 0;
+
     std::vector<ServiceNode> nodes_;
     std::unordered_map<std::string_view, uint32_t> name_map_;
+
+    /* ---------------------------------------------------------------------- */
+    /* HFSM Core: Transition & Bubbling Dispatch                              */
+    /* ---------------------------------------------------------------------- */
+
+    void transition(SuperState new_super, SubState new_sub) {
+        bool super_changed = (super_ != new_super);
+
+        if (sub_ != SubState::None) {
+            dispatch_sub(TitanEvent::Exit, 0);
+        }
+        if (super_changed && super_ != SuperState::None) {
+            dispatch_super(TitanEvent::Exit, 0);
+        }
+
+        super_ = new_super;
+        sub_   = new_sub;
+
+        if (super_changed && super_ != SuperState::None) {
+            dispatch_super(TitanEvent::Enter, 0);
+        }
+        if (sub_ != SubState::None) {
+            dispatch_sub(TitanEvent::Enter, 0);
+        }
+    }
+
+    void dispatch(TitanEvent ev, uint32_t idx) {
+        if (dispatch_sub(ev, idx)) return;
+        if (dispatch_super(ev, idx)) return;
+
+        /* Root universal handler */
+        if (ev == TitanEvent::ShutdownReq) {
+            transition(SuperState::Stopping, SubState::Draining);
+        }
+    }
+
+    bool dispatch_sub(TitanEvent ev, uint32_t idx) {
+        switch (sub_) {
+            case SubState::Booting:
+                if (ev == TitanEvent::Enter) {
+                    boot_initial_wave();
+                    send_heartbeat(true);
+                    transition(SuperState::Active, SubState::Running);
+                    return true;
+                }
+                return false;
+
+            case SubState::Recovering:
+                if (ev == TitanEvent::Enter) {
+                    dprintf(2, "[Titan HFSM] -> Active::Recovering\n");
+                    boot_initial_wave();
+                    send_heartbeat(true);
+                    return true;
+                }
+                if (ev == TitanEvent::HeartbeatTick) {
+                    send_heartbeat(true);
+                    if (!has_failed_services()) {
+                        transition(SuperState::Active, SubState::Running);
+                    }
+                    return true;
+                }
+                return false;
+
+            case SubState::Running:
+                if (ev == TitanEvent::ServiceExited) {
+                    handle_process_exit(idx);
+                    if (has_failed_services()) {
+                        transition(SuperState::Active, SubState::Degraded);
+                    }
+                    return true;
+                }
+                return false;
+
+            case SubState::Degraded:
+                if (ev == TitanEvent::Enter) {
+                    dprintf(2, "[Titan HFSM] -> Active::Degraded (service fault)\n");
+                    return true;
+                }
+                if (ev == TitanEvent::ServiceReady) {
+                    handle_readiness(idx);
+                    if (!has_failed_services()) {
+                        transition(SuperState::Active, SubState::Running);
+                    }
+                    return true;
+                }
+                return false;
+
+            case SubState::Draining:
+                if (ev == TitanEvent::Enter) {
+                    shutdown_all();
+                    return true;
+                }
+                return false;
+
+            default:
+                return false;
+        }
+    }
+
+    bool dispatch_super(TitanEvent ev, uint32_t idx) {
+        if (super_ == SuperState::Active) {
+            if (ev == TitanEvent::HeartbeatTick) {
+                send_heartbeat(true);
+                return true;
+            }
+            if (ev == TitanEvent::ControlClient) {
+                handle_control_client();
+                return true;
+            }
+            if (ev == TitanEvent::ServiceReady) {
+                handle_readiness(idx);
+                return true;
+            }
+            if (ev == TitanEvent::ServiceExited) {
+                handle_process_exit(idx);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool has_failed_services() const {
+        for (const auto &node : nodes_) {
+            if (node.state == ServiceState::Failed) return true;
+        }
+        return false;
+    }
+
+    /* ---------------------------------------------------------------------- */
+    /* Epoll, IPC & Service DAG Mechanics                                     */
+    /* ---------------------------------------------------------------------- */
 
     static uint64_t pack_tag(FdKind kind, uint32_t idx) {
         return (static_cast<uint64_t>(kind) << 32) | static_cast<uint64_t>(idx);
@@ -173,6 +349,47 @@ private:
         ev.events   = EPOLLIN;
         ev.data.u64 = pack_tag(kind, idx);
         return epoll_ctl(epoll_fd_, EPOLL_CTL_ADD, fd, &ev) == 0;
+    }
+
+    bool setup_heartbeat_timer() {
+        timer_fd_ = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+        if (timer_fd_ < 0) return false;
+
+        itimerspec its{};
+        its.it_interval.tv_sec  = 1;
+        its.it_interval.tv_nsec = 0;
+        its.it_value.tv_sec     = 1;
+        its.it_value.tv_nsec    = 0;
+
+        if (timerfd_settime(timer_fd_, 0, &its, nullptr) < 0) {
+            close(timer_fd_);
+            timer_fd_ = -1;
+            return false;
+        }
+        return add_epoll(timer_fd_, FdKind::HeartbeatTimer, 0);
+    }
+
+    void send_heartbeat(bool ready) {
+        if (ipc_fd_ < 0) return;
+
+        uint32_t active = 0;
+        for (const auto &node : nodes_) {
+            if (node.state == ServiceState::Ready || node.state == ServiceState::Starting) {
+                ++active;
+            }
+        }
+
+        EchelonHeartbeat hb{};
+        hb.magic = kHeartbeatMagic;
+        hb.seq   = ++hb_seq_;
+        hb.flags = (ready ? 1u : 0u)
+                 | (sub_ == SubState::Recovering ? 2u : 0u)
+                 | (sub_ == SubState::Degraded ? 4u : 0u)
+                 | ((active & 0xFFFFu) << 16);
+        hb.crc32 = crc32_compute(reinterpret_cast<const uint8_t *>(&hb), 12);
+
+        ssize_t unused = send(ipc_fd_, &hb, sizeof(hb), MSG_DONTWAIT | MSG_NOSIGNAL);
+        (void)unused;
     }
 
     bool setup_control_socket() {
@@ -277,6 +494,14 @@ private:
         }
     }
 
+    void boot_initial_wave() {
+        for (uint32_t i = 0; i < nodes_.size(); ++i) {
+            if (nodes_[i].unmet_deps == 0 && nodes_[i].state == ServiceState::Stopped) {
+                launch_service(i);
+            }
+        }
+    }
+
     void mark_ready_and_fanout(uint32_t idx) {
         if (nodes_[idx].state == ServiceState::Ready) return;
         nodes_[idx].state = ServiceState::Ready;
@@ -303,7 +528,6 @@ private:
             return false;
         }
 
-        /* Tokenize exec_line directly for execve() (zero /bin/sh) */
         std::vector<std::string> tokens;
         std::string_view rem(node.exec_line);
         while (!rem.empty()) {
@@ -358,7 +582,6 @@ private:
             node.ready_pipe = ready_pipe[0];
             add_epoll(node.ready_pipe, FdKind::ReadyPipe, idx);
         } else if (node.type == ServiceType::Longrun) {
-            /* No readiness FD declared: mark ready immediately */
             mark_ready_and_fanout(idx);
         }
 
@@ -459,6 +682,8 @@ private:
         for (uint32_t i = 0; i < nodes_.size(); ++i) {
             stop_service(i);
         }
+        if (timer_fd_ >= 0) close(timer_fd_);
+        if (ipc_fd_ >= 0) close(ipc_fd_);
         if (sock_fd_ >= 0) close(sock_fd_);
         unlink(kSocketPath);
         if (epoll_fd_ >= 0) close(epoll_fd_);
@@ -468,7 +693,7 @@ private:
 } /* namespace */
 
 /* Called by omni_solaris.c (Tier 1) after fork() */
-extern "C" int omni_titan_daemon(void) {
+extern "C" int omni_titan_daemon(int ipc_fd, int recover_mode) {
     struct sigaction sa{};
     sa.sa_handler = daemon_sigterm;
     sigemptyset(&sa.sa_mask);
@@ -476,12 +701,11 @@ extern "C" int omni_titan_daemon(void) {
     sigaction(SIGINT, &sa, nullptr);
 
     TitanSupervisor sup;
-    if (!sup.init()) {
+    if (!sup.init(ipc_fd, recover_mode)) {
         dprintf(2, "[Titan] Failed to initialize supervisor.\n");
         return 1;
     }
 
-    sup.boot_initial_wave();
     sup.run_loop();
     return 0;
 }
@@ -489,7 +713,7 @@ extern "C" int omni_titan_daemon(void) {
 /* CLI entry point: `service {list|start|stop|status} [name]` or `titan --daemon` */
 extern "C" int omni_titan_main(int argc, char **argv) {
     if (argc >= 2 && std::string_view(argv[1]) == "--daemon") {
-        return omni_titan_daemon();
+        return omni_titan_daemon(-1, 0);
     }
 
     if (argc < 2) {

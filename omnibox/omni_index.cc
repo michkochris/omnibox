@@ -20,13 +20,12 @@
 namespace {
 
 /* Strictly sorted compile-time .rodata table (zero heap, zero static ctors) */
-constexpr std::array<std::string_view, 24> k_applet_registry = {
-    "cat",      "cp",       "dd",       "grep",
-    "httpd",    "init",     "insmod",   "kill",
-    "less",     "mkdir",    "modprobe", "mount",
-    "mv",       "nice",     "omniash",  "ping",
-    "rm",       "rmmod",    "service",  "sh",
-    "tar",      "umount",   "vi",       "wget"
+constexpr std::array<std::string_view, 25> k_applet_registry = {
+    "cat",      "cp",       "dd",       "echelon",  "grep",
+    "httpd",    "init",     "insmod",   "kill",     "less",
+    "mkdir",    "modprobe", "mount",    "mv",       "nice",
+    "omniash",  "ping",     "rm",       "rmmod",    "service",
+    "sh",       "tar",      "umount",   "vi",       "wget"
 };
 
 } /* namespace */

@@ -6,8 +6,8 @@
  * - Layer Tier:  Tier 2 (High-Level Heavy Lifters)
  * - Language:    C++20 (-fno-exceptions -fno-rtti, zero <iostream>)
  * - Description: POSIX-compatible shell with quote-aware expansion, -c flag,
- *                pipelines, redirection, internal applet dispatch, and raw
- *                termios TAB autocomplete dropdown over the dual FFI pipeline.
+ *                pipelines, redirection, internal applet dispatch, Stage 3
+ *                Echelon rescue handoff, and raw termios TAB autocomplete.
  *
  * Copyright (C) 2025-2026 Omnibox Development Team.
  * Licensed under the GPLv3.
@@ -37,7 +37,14 @@ extern "C" {
 
 namespace {
 
-int g_last_status = 0;
+/* Stage 3 exit-code handoff protocol (matches omni_solaris.c) */
+constexpr int kRescueExitRetryS1  = 0;
+constexpr int kRescueExitColdplug = 10;
+constexpr int kRescueExitStayS2   = 20;
+constexpr int kRescueExitReboot   = 30;
+
+int  g_last_status = 0;
+bool g_rescue_mode = false;
 
 struct Candidate {
     std::string   text;
@@ -69,6 +76,49 @@ int collect_candidate_cb(const char *cand, unsigned char kind, void *ctx) {
 void write_all(int fd, std::string_view sv) {
     ssize_t unused = write(fd, sv.data(), sv.size());
     (void)unused;
+}
+
+int handle_echelon_builtin(const std::vector<std::string> &tokens) {
+    if (tokens.size() < 2 || tokens[1] == "help") {
+        dprintf(1,
+                "Echelon PID 1 Rescue Control:\n"
+                "  echelon status   - Show fault telemetry from Solarus\n"
+                "  echelon retry    - Exit (0)  -> re-verify VFS & restart Titan\n"
+                "  echelon coldplug - Exit (10) -> re-scan /sys/devices & restart Titan\n"
+                "  echelon stage2   - Exit (20) -> stay in Stage 2 Degraded C89 Floor\n"
+                "  echelon reboot   - Exit (30) -> sync & clean reboot\n");
+        return 0;
+    }
+
+    const std::string &sub = tokens[1];
+    if (sub == "status") {
+        const char *reason = std::getenv("ECHELON_FAULT_REASON");
+        const char *err    = std::getenv("ECHELON_FAULT_ERRNO");
+        dprintf(1, "Echelon Mode   : %s\n", g_rescue_mode ? "STAGE 3 RESCUE TRAP" : "NORMAL");
+        dprintf(1, "Fault Reason   : %s\n", reason ? reason : "none");
+        dprintf(1, "Fault Errno    : %s\n", err ? err : "0");
+        dprintf(1, "Shell PID/PPID : %d / %d\n", static_cast<int>(getpid()), static_cast<int>(getppid()));
+        return 0;
+    }
+    if (sub == "retry") {
+        dprintf(1, "[omniash] Handing back to Solarus (retry Stage 1)...\n");
+        std::_Exit(kRescueExitRetryS1);
+    }
+    if (sub == "coldplug") {
+        dprintf(1, "[omniash] Handing back to Solarus (coldplug re-enumeration)...\n");
+        std::_Exit(kRescueExitColdplug);
+    }
+    if (sub == "stage2") {
+        dprintf(1, "[omniash] Handing back to Solarus (Stage 2 Degraded Floor)...\n");
+        std::_Exit(kRescueExitStayS2);
+    }
+    if (sub == "reboot") {
+        dprintf(1, "[omniash] Handing back to Solarus (clean reboot)...\n");
+        std::_Exit(kRescueExitReboot);
+    }
+
+    dprintf(2, "omniash: echelon: unknown subcommand '%s' (try 'echelon help')\n", sub.c_str());
+    return 1;
 }
 
 /* Quote-aware tokenizer & variable expansion ('...' literal, "..." & unquoted expand) */
@@ -163,6 +213,9 @@ int execute_single_command(const std::vector<std::string> &tokens) {
 
     const std::string &cmd = tokens[0];
 
+    if (cmd == "echelon") {
+        return handle_echelon_builtin(tokens);
+    }
     if (cmd == "exit") {
         int code = (tokens.size() > 1) ? std::atoi(tokens[1].c_str()) : g_last_status;
         std::_Exit(code);
@@ -309,6 +362,14 @@ int execute_line(std::string_view line) {
 void render_prompt(const std::string &line) {
     char cwd[512];
     write_all(1, "\r\x1b[2K");
+    if (g_rescue_mode) {
+        if (getcwd(cwd, sizeof(cwd)) != nullptr) {
+            dprintf(1, "\x1b[1;31m[RESCUE] omniash:\x1b[0m\x1b[1;34m%s\x1b[0m# %s", cwd, line.c_str());
+        } else {
+            dprintf(1, "\x1b[1;31m[RESCUE] omniash#\x1b[0m %s", line.c_str());
+        }
+        return;
+    }
     if (getcwd(cwd, sizeof(cwd)) != nullptr) {
         dprintf(1, "\x1b[1;36momniash:\x1b[0m\x1b[1;34m%s\x1b[0m$ %s", cwd, line.c_str());
     } else {
@@ -484,6 +545,10 @@ int run_script_file(const char *path) {
 } /* namespace */
 
 extern "C" int omni_nebula_main(int argc, char **argv) {
+    const char *fault_reason = std::getenv("ECHELON_FAULT_REASON");
+    const char *fault_errno  = std::getenv("ECHELON_FAULT_ERRNO");
+    g_rescue_mode = (fault_reason != nullptr && fault_reason[0] != '\0');
+
     /* -c "<command>" mode (required for POSIX /bin/sh, make, system()) */
     if (argc >= 3 && std::string_view(argv[1]) == "-c") {
         return execute_line(argv[2]);
@@ -513,7 +578,14 @@ extern "C" int omni_nebula_main(int argc, char **argv) {
     }
 
     /* Interactive TTY mode */
-    dprintf(1, "Omniash — POSIX / Bash-Compatible Shell (Dual Binary Autocomplete Active)\n");
+    if (g_rescue_mode) {
+        dprintf(1, "\x1b[1;31m=== ECHELON /INIT STAGE 3 RESCUE CONSOLE (omniash) ===\x1b[0m\n");
+        dprintf(1, "Fault  : %s (errno=%s)\n", fault_reason, fault_errno ? fault_errno : "0");
+        dprintf(1, "Type 'echelon help' to steer PID 1 (retry | coldplug | stage2 | reboot).\n");
+    } else {
+        dprintf(1, "Omniash — POSIX / Bash-Compatible Shell (Dual Binary Autocomplete Active)\n");
+    }
+
     std::string line;
     while (read_interactive_line(line)) {
         if (!line.empty()) {
