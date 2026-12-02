@@ -11,7 +11,7 @@
 
 🧊 **Omnibox** is truly a high octane, high performance pure c89 low level core and extended c++ FFI clang highly optimized multi-call binary with extended features for individual applets.
 
- Omnibox actively abandons the outdated standard of crippling applet capabilities just to save a few kilobytes. We absolutely **do not care about binary size**. Our uncompromising, singular focus is on **high performance and extended features**, delivering a deeply optimized, unconstrained toolkit that never bottlenecks your userland.
+🔍 **Omnibox** actively abandons the outdated standard of crippling applet capabilities just to save a few kilobytes. We absolutely **do not care about binary size**. Our uncompromising, singular focus is on **high performance and extended features**, delivering a deeply optimized GPLv3 unconstrained toolkit that never bottlenecks your userland.
 
 🛡️ **GPLv3:** is the platinum shield of open source software and freedom—turning code into a permanent public asset that protects builders and users from patent warfare and locked-down hardware.
 
