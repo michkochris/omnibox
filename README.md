@@ -107,6 +107,18 @@ int main() {
 
 ---
 
+## Philosophy & Contact
+
+*Built with ❤️ for the GNU/Linux community. **omnibox** treats Linux utilities as building blocks rather than strict impossible things to build again. There is no reason why you can't and should when it comes to license, GPLv3 offers freedom from greedy patent men and hardware lock-down...*
+
+*Developed from years of experience with Custom Cross Linux From Scratch (CLFS), using my knowledge and intellect as an old school GNU Linux enthusiast and as a programmer.*
+
+<p align="left">
+  <img src="./docs/omni-cube.svg" width="300" alt="omnibox Logo">
+</p>
+
+🧙 [michkochris@gmail.com](mailto:michkochris@gmail.com)
+
 ## 📜 License
 
 Omnibox is 100% free software licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](file:///wsl.localhost/kali-linux/home/michkochris/omnibox/LICENSE) file for details.
