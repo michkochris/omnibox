@@ -104,22 +104,161 @@ make clean-all
 
 ## 💎 Using `libomnibox.so` in External Projects
 
-External C and C++ developers can embed Omnibox's high-speed engine directly into their own applications by including the single master header and linking with `-lomnibox`:
+`libomnibox.so` exposes the entire Omnibox core engine as an embeddable dynamic library. External applications (C, C++, Rust, Python, Go, Android JNI) can run full-featured Linux applets in-memory without spawning child processes.
+
+---
+
+### 🧬 The Systems Science & Architecture Behind `libomnibox.so`
+
+1. **Position Independent Code (`-fPIC`) & ELF Dynamic Linker (`ld.so`)**
+   - The shared object is compiled with `-fPIC`, instructing Clang to generate PC-relative (RIP-relative on x86_64) addressing for all code and data access.
+   - ELF binaries resolve exported symbols at runtime via the Global Offset Table (GOT) and Procedure Linkage Table (PLT), allowing `libomnibox.so` to be dynamically mapped into any host process memory space without relocations rewriting the `.text` segment.
+
+2. **Hidden Symbol Visibility (`-fvisibility=hidden`) & C ABI Stabilization (`OMNI_API`)**
+   - Built with `-fvisibility=hidden` by default. Internal functions remain unexported, preventing symbol table bloat, eliminating symbol namespace collisions with host applications, and enabling deep compiler inline optimizations.
+   - Public API functions in `omnibox.h` are marked with `OMNI_API` (`__attribute__((visibility("default")))`).
+   - Wrapped in `extern "C"` blocks to prevent C++ name mangling, establishing a pure, deterministic C Application Binary Interface (ABI) compatible with any language supporting FFI.
+
+3. **ThinLTO Across Layer Boundaries**
+   - Clang's `-flto=thin` operates across the entire multi-language stack (C89 metal layer + C++20 heavy lifters). Interprocedural optimizations occur across translation unit boundaries inside `libomnibox.so` before stripping unexported internal symbols.
+
+4. **Zero-Fork In-Memory Programmatic Dispatch**
+   - Standard process invocation via `fork()` + `execve()` requires kernel task struct allocation, page table creation, binary mapping, and dynamic link resolution (typically 1–5ms per call).
+   - `omni_dispatch_call()` resolves applets via in-memory function pointers (`omni_applet_fn`) in microsecond execution time, executing directly within the host process memory context.
+
+---
+
+### 💻 1. Embedded C / C++ Integration Example
+
+Include `omnibox.h`, initialize the engine, and execute applets programmatically:
 
 ```c
+#include <stdio.h>
+#include <stdlib.h>
 #include "omnibox.h"
 
-int main() {
-    // Initialize library
-    omni_library_init();
-    
-    // Invoke applets programmatically
-    char *argv[] = { "tar", "-xf", "archive.tar", NULL };
-    omni_dispatch_call("tar", 3, argv);
-    
-    return 0;
+int main(void) {
+    int status;
+
+    // 1. Initialize libomnibox subsystem state
+    if (omni_library_init() != 0) {
+        fprintf(stderr, "Failed to initialize libomnibox\n");
+        return EXIT_FAILURE;
+    }
+
+    printf("Running on: %s\n\n", omni_get_version());
+
+    // 2. Dispatch 'grep' programmatically in-memory
+    char *grep_args[] = { "grep", "-i", "echelon", "README.md", NULL };
+    status = omni_dispatch_call("grep", 4, grep_args);
+    printf("Grep execution finished with return code: %d\n\n", status);
+
+    // 3. Dispatch 'tar' programmatically
+    char *tar_args[] = { "tar", "-czf", "archive.tar.gz", "README.md", NULL };
+    status = omni_dispatch_call("tar", 4, tar_args);
+    printf("Tar execution finished with return code: %d\n", status);
+
+    return (status == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
+
+#### Compilation & Linker Instructions
+
+Link against `_install/lib/libomnibox.so` and pass `-Wl,-rpath` so the runtime linker finds the shared object:
+
+```bash
+# Compile host application against Omnibox headers and library
+clang -O3 main.c \
+    -I_install/include \
+    -L_install/lib \
+    -lomnibox \
+    -Wl,-rpath,$(pwd)/_install/lib \
+    -o embed_demo
+
+# Execute host application
+./embed_demo
+```
+
+---
+
+### 🐍 2. Python Polyglot FFI (`ctypes`) Example
+
+Embed Omnibox directly into Python workflows without subprocessing overhead:
+
+```python
+import ctypes
+import os
+
+# Load libomnibox shared library
+lib_path = os.path.abspath("_install/lib/libomnibox.so")
+omnibox = ctypes.CDLL(lib_path)
+
+# Define FFI function signatures
+omnibox.omni_library_init.restype = ctypes.c_int
+omnibox.omni_get_version.restype = ctypes.c_char_p
+omnibox.omni_dispatch_call.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_char_p)]
+omnibox.omni_dispatch_call.restype = ctypes.c_int
+
+# Initialize engine
+omnibox.omni_library_init()
+print(f"Loaded: {omnibox.omni_get_version().decode('utf-8')}")
+
+# Helper wrapper for Python dispatch
+def run_applet(name, args):
+    cmd_args = [name.encode('utf-8')] + [a.encode('utf-8') for a in args]
+    argv_type = ctypes.c_char_p * (len(cmd_args) + 1)
+    argv = argv_type(*cmd_args, None)
+    return omnibox.omni_dispatch_call(name.encode('utf-8'), len(cmd_args), argv)
+
+# Run omnibox applets inside Python process
+run_applet("md5sum", ["README.md"])
+```
+
+---
+
+### 🦀 3. Rust FFI Integration Example
+
+Call into `libomnibox.so` natively from Rust:
+
+```rust
+use std::ffi::CString;
+use std::os::raw::{c_char, c_int};
+
+#[link(name = "omnibox")]
+extern "C" {
+    fn omni_library_init() -> c_int;
+    fn omni_get_version() -> *const c_char;
+    fn omni_dispatch_call(applet: *const c_char, argc: c_int, argv: *const *const c_char) -> c_int;
+}
+
+pub fn dispatch(applet: &str, args: &[&str]) -> i32 {
+    unsafe {
+        omni_library_init();
+        let c_applet = CString::new(applet).unwrap();
+        let mut c_args: Vec<CString> = vec![c_applet.clone()];
+        for arg in args {
+            c_args.push(CString::new(*arg).unwrap());
+        }
+        let argv: Vec<*const c_char> = c_args.iter().map(|s| s.as_ptr()).chain(std::iter::once(std::ptr::null())).collect();
+        omni_dispatch_call(c_applet.as_ptr(), (argv.len() - 1) as c_int, argv.as_ptr())
+    }
+}
+
+fn main() {
+    dispatch("sha256sum", &["README.md"]);
+}
+```
+
+---
+
+### 📋 `omnibox.h` Master API Reference
+
+| Function | Signature | Description |
+| :--- | :--- | :--- |
+| `omni_library_init` | `int omni_library_init(void)` | Initializes internal state, registries, and memory pools for dynamic consumers. |
+| `omni_dispatch_call` | `int omni_dispatch_call(const char *applet, int argc, char **argv)` | Dispatches applet execution programmatically in-memory. Returns applet exit code. |
+| `omni_get_version` | `const char* omni_get_version(void)` | Returns version string identifier (`Omnibox 1.0.0-NOS`). |
+| `omni_autocomplete_query` | `int omni_autocomplete_query(const char *prefix, char ***results_out)` | Queries built-in Patricia Trie and PATH binary index for CLI auto-completion candidates. |
 
 ---
 
