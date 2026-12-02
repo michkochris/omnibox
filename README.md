@@ -6,9 +6,11 @@
 
 🪐 **Echelon /INIT upper echelon init**
 
-   **Two-tier split:** omni_solarus.c (low-level pure C89, zero-heap PID 1) and omni_titan.cc (high-level C++20 FFI supervisor)
+   **Two-tier split:** Solarus (low-level pure C89, zero-heap PID 1) and Titan (high-level C++20 FFI supervisor)...
 
    **Echelon** is a two-tier, self-healing Linux init and supervision architecture built inside omnibox: first a zero-heap pure C89 PID 1 core (omni_solarus.c, /INIT) handles early mounts, coldplug, and fault recovery ladders, while a full-featured C++20 FFI supervisor (omni_titan.cc, Upper Echelon) provides service lifecycle supervision, dependency ordering, daemon orchestration, and OMNI-SPEECH IPC coordination.
+
+---
 
 ☯︎ **The (omni-science) of omniash**, the **omnibox** shell, is that it is ("**everywhere, with-in, built-in**")—silently sitting inside **omnibox,** all around, all knowing of things that concern a **basic Linux system.** At first glance, it looks like some tiny insignificant **sh** just sitting there, Zero-noise / Zero-day, asking for nothing. Until you actually use it. Beneath that silent surface is **high-grade, computer-science-level engineering in pure C89, bridged by a C++ FFI, and fused together with Clang-only optimizations.**
 
