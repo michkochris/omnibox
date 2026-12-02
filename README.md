@@ -113,7 +113,7 @@ int main() {
 
 *Developed from years of experience with Custom Cross Linux From Scratch (CLFS), using my knowledge and intellect as an old school GNU Linux enthusiast and as a programmer.*
 
-<img src="./docs/omni-logo.svg?v=2" width="400" height="64" alt="Omnibox" />
+<img src="./docs/omni-logo.svg?v=2" width="800" height="64" alt="Omnibox" />
 
 <p align="left">
   <img src="./docs/omni-logo.svg" width="300" alt="omnibox Logo">
